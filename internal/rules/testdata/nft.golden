@@ -1,0 +1,8 @@
+table ip vpnway
+delete table ip vpnway
+table ip vpnway {
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+		ip saddr 10.153.0.0/30 oifname != "vw-host" masquerade
+	}
+}

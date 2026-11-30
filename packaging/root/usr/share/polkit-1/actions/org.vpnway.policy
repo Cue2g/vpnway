@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>vpnway</vendor>
+  <icon_name>vpnway</icon_name>
+
+  <!-- Abrir apps dentro de vpnway: sin contraseña para el usuario de la sesión
+       activa. La app se ejecuta SIEMPRE como ese mismo usuario. -->
+  <action id="org.vpnway.exec">
+    <description>Abrir una aplicación a través de vpnway</description>
+    <message>vpnway necesita abrir la aplicación dentro de su red aislada</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/vpnway/vpnway-exec</annotate>
+  </action>
+
+  <!-- Cambiar el modo y los ajustes del servicio: contraseña de administrador. -->
+  <action id="org.vpnway.admin">
+    <description>Cambiar la configuración de vpnway</description>
+    <message>Para cambiar cómo enruta vpnway tus aplicaciones necesitas autenticarte</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/vpnway</annotate>
+  </action>
+</policyconfig>

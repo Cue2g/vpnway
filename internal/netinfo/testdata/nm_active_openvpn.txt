@@ -1,0 +1,16 @@
+TunnelBear Spain:03428223-1fc1-474f-b78c-05c837a5743c:vpn:enp5s0
+netplan-enp5s0:e1419a5e-5e1d-3fff-a17c-b2fc6d2cef99:802-3-ethernet:enp5s0
+tun0:060ba758-1f05-4026-beff-cd1933e122f8:tun:tun0
+br-8feeddeeaa62:241890d9-33fe-46c1-b975-b8ed63272f4d:bridge:br-8feeddeeaa62
+lo:32e2b9df-4258-4dc8-8748-05eab0bbe60f:loopback:lo
+br-18d947fdb571:cff57115-4006-410c-bd8e-1db946d08380:bridge:br-18d947fdb571
+br-24e7d36c7db0:f10256b7-fb41-4a9c-b8cf-36fc8e98f186:bridge:br-24e7d36c7db0
+br-26703bf9122c:e78c32cc-ace8-415d-bf01-7a5ccb24e27e:bridge:br-26703bf9122c
+br-615f0bf5c50a:8d0a5aae-6697-4a70-883b-b529165255ec:bridge:br-615f0bf5c50a
+br-6824172ba04a:16a0ee61-3a99-4e59-9190-1a609d1b5e65:bridge:br-6824172ba04a
+br-8c8c666017e3:2e6ab60a-91d0-4bbe-ad8b-6bb0a83a7328:bridge:br-8c8c666017e3
+br-dde477406559:1186773d-89dc-45b8-936e-842c4fdabaea:bridge:br-dde477406559
+br-e98e9685b426:f42de69a-2116-401d-b4df-70162ee5bff9:bridge:br-e98e9685b426
+br-f52a7b8f651a:a80d130a-50e5-408d-b2b7-9c65aae2cf6f:bridge:br-f52a7b8f651a
+br-fbd0e3642226:9c0ef824-a731-41e9-855e-7d5d64367abb:bridge:br-fbd0e3642226
+docker0:eef81cc6-4bac-4cfb-906e-61bd5cb4e824:bridge:docker0

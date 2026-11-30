@@ -1,0 +1,349 @@
+// Package vm es la lógica de la ventana de vpnway, separada de Fyne para
+// poder probarla sin pantalla.
+package vm
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+
+	"vpnway/internal/cli"
+	"vpnway/internal/config"
+	"vpnway/internal/desktop"
+	"vpnway/internal/launcher"
+	"vpnway/internal/nsproc"
+	"vpnway/internal/status"
+)
+
+// Tone es el color semántico de un estado.
+type Tone string
+
+const (
+	ToneGood    Tone = "good"    // verde: todo según lo previsto
+	ToneDirect  Tone = "direct"  // ámbar: salida directa a propósito
+	ToneDanger  Tone = "danger"  // rojo: bloqueado / caído
+	ToneWarning Tone = "warning" // amarillo: funcionando pero sin protección
+	ToneOff     Tone = "off"     // gris: servicio apagado
+)
+
+// AppView es una tarjeta de app en la ventana.
+type AppView struct {
+	App      config.App
+	Running  int // procesos dentro de vpnway
+	Outside  int // procesos del mismo programa fuera de vpnway
+	IconPath string
+}
+
+// State es todo lo que la ventana pinta.
+type State struct {
+	Alive    bool
+	Status   status.Status
+	Route    status.RouteKind
+	Tone     Tone
+	Title    string
+	Subtitle string
+	Badge    string // texto de la etiqueta de las apps ("VPN" o "DIRECTO")
+	Mode     config.Mode
+	Config   config.Config
+	Apps     []AppView
+	Others   []string // programas en vpnway que no son apps guardadas
+	Err      string
+}
+
+// VM agrupa el entorno de la CLI (reutiliza toda su lógica).
+type VM struct {
+	E *cli.Env
+}
+
+// Headline devuelve título, subtítulo y tono para un estado.
+func Headline(alive bool, st status.Status) (string, string, Tone) {
+	if !alive {
+		return "SERVICIO APAGADO", "Arráncalo con: sudo systemctl enable --now vpnway", ToneOff
+	}
+	switch st.Route() {
+	case status.RouteVPN:
+		return "APPS PROTEGIDAS", st.Describe(), ToneGood
+	case status.RouteDirect:
+		return "APPS EN DIRECTO", st.Describe(), ToneDirect
+	case status.RouteBlocked:
+		return "APPS BLOQUEADAS", st.Describe(), ToneDanger
+	case status.RouteDefault:
+		return "SIN PROTECCIÓN", st.Describe(), ToneWarning
+	}
+	return "ERROR", st.Describe(), ToneDanger
+}
+
+// BadgeFor es la etiqueta que llevan las apps de vpnway según el modo.
+func BadgeFor(m config.Mode) string {
+	if m == config.ModeDirectExcept {
+		return "DIRECTO"
+	}
+	return "VPN"
+}
+
+// SectionTitle es el título de la lista de apps según el modo.
+func SectionTitle(m config.Mode) string {
+	if m == config.ModeDirectExcept {
+		return "Apps que salen DIRECTO (sin VPN)"
+	}
+	return "Apps que salen por la VPN"
+}
+
+// State lee todo el estado (hace E/S: llamar fuera del hilo de la UI).
+func (v *VM) State() State {
+	var s State
+	st, err := status.Read(v.E.StatusPath)
+	s.Alive = err == nil && st.Alive(v.E.Now(), cli.AliveWindow)
+	s.Status = st
+	s.Route = st.Route()
+	cfg, cerr := config.Load(v.E.ConfigPath)
+	if cerr != nil {
+		s.Err = cerr.Error()
+		cfg = config.Default()
+	}
+	if s.Alive {
+		s.Mode = st.Mode
+	} else {
+		s.Mode = cfg.Mode
+	}
+	s.Config = cfg
+	s.Title, s.Subtitle, s.Tone = Headline(s.Alive, st)
+	s.Badge = BadgeFor(s.Mode)
+
+	apps, aerr := config.LoadApps(v.E.AppsPath)
+	if aerr != nil {
+		s.Err = aerr.Error()
+	}
+	var procs []nsproc.Proc
+	var ino uint64
+	if v.E.NSInode != nil && v.E.Procs != nil {
+		if i, err := v.E.NSInode(); err == nil {
+			ino = i
+			procs, _ = v.E.Procs()
+		}
+	}
+	inside := nsproc.InNamespace(procs, ino)
+	if ino == 0 {
+		inside = nil
+	}
+	counted := map[int]bool{}
+	for _, app := range apps.Apps {
+		av := AppView{App: app, IconPath: desktop.ResolveIcon(app.Icon, v.E.DataDirs)}
+		argv, _ := desktop.SplitExec(app.Exec)
+		bases := programBases(argv)
+		for _, p := range inside {
+			if bases[p.Base()] || cmdlineMatches(p, bases) {
+				av.Running++
+				counted[p.PID] = true
+			}
+		}
+		if len(argv) > 0 && ino != 0 {
+			for b := range bases {
+				av.Outside += len(nsproc.OutsideByBase(procs, ino, b))
+			}
+		}
+		s.Apps = append(s.Apps, av)
+	}
+	others := map[string]bool{}
+	for _, p := range inside {
+		if !counted[p.PID] {
+			others[p.Base()] = true
+		}
+	}
+	for o := range others {
+		s.Others = append(s.Others, o)
+	}
+	sort.Strings(s.Others)
+	return s
+}
+
+// programBases devuelve los nombres de programa que identifican a una app:
+// el ejecutable y, para lanzadores tipo /usr/bin/brave-browser-stable, el
+// binario real (brave). Así se cuentan bien los procesos.
+func programBases(argv []string) map[string]bool {
+	m := map[string]bool{}
+	if len(argv) == 0 {
+		return m
+	}
+	b := argv[0]
+	if i := strings.LastIndexByte(b, '/'); i >= 0 {
+		b = b[i+1:]
+	}
+	m[b] = true
+	for _, alias := range aliases[b] {
+		m[alias] = true
+	}
+	return m
+}
+
+// aliases relaciona lanzadores con el binario que realmente corre.
+var aliases = map[string][]string{
+	"brave-browser":        {"brave"},
+	"brave-browser-stable": {"brave"},
+	"google-chrome":        {"chrome"},
+	"google-chrome-stable": {"chrome"},
+	"chromium-browser":     {"chromium"},
+	"microsoft-edge":       {"msedge"},
+	"code":                 {"code"},
+	"spotify":              {"spotify"},
+	"discord":              {"Discord"},
+}
+
+// cmdlineMatches reconoce scripts lanzadores (p. ej. "/bin/bash /usr/bin/brave-browser-stable").
+func cmdlineMatches(p nsproc.Proc, bases map[string]bool) bool {
+	for i, c := range p.Cmdline {
+		if i > 1 {
+			break
+		}
+		if j := strings.LastIndexByte(c, '/'); j >= 0 {
+			c = c[j+1:]
+		}
+		if bases[c] {
+			return true
+		}
+	}
+	return false
+}
+
+// Installed devuelve las apps instaladas que aún no están en la lista, filtradas.
+func (v *VM) Installed(filter string) []desktop.Entry {
+	apps, _ := config.LoadApps(v.E.AppsPath)
+	have := map[string]bool{}
+	for _, a := range apps.Apps {
+		have[a.ID] = true
+		if a.Desktop != "" {
+			have[a.Desktop] = true
+		}
+	}
+	filter = strings.ToLower(strings.TrimSpace(filter))
+	var out []desktop.Entry
+	for _, e := range desktop.Scan(v.E.DataDirs, v.E.Getenv("LANG")) {
+		if have[config.Slug(e.ID)] || have[e.Path] {
+			continue
+		}
+		if filter != "" && !strings.Contains(strings.ToLower(e.Name+" "+e.ID+" "+e.Comment), filter) {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// Add añade una app instalada (con lanzador en el menú).
+func (v *VM) Add(e desktop.Entry) (config.App, error) {
+	app, err := e.ToApp()
+	if err != nil {
+		return config.App{}, err
+	}
+	app, _, err = v.E.AddApp(app, true)
+	return app, err
+}
+
+// AddCommand añade un comando escrito a mano.
+func (v *VM) AddCommand(name, cmdline string) (config.App, error) {
+	argv, err := desktop.SplitExec(cmdline)
+	if err != nil {
+		return config.App{}, err
+	}
+	if len(argv) == 0 {
+		return config.App{}, errors.New("escribe un comando")
+	}
+	app := config.App{Name: strings.TrimSpace(name), Exec: desktop.JoinExec(argv), Isolate: true}
+	if app.Name != "" {
+		app.ID = config.Slug(app.Name)
+	}
+	app, _, err = v.E.AddApp(app, true)
+	return app, err
+}
+
+// Remove quita una app.
+func (v *VM) Remove(id string) error {
+	_, err := v.E.RemoveApp(id)
+	return err
+}
+
+// Launch abre una app guardada dentro de vpnway (sin esperar).
+func (v *VM) Launch(id string) error {
+	apps, err := config.LoadApps(v.E.AppsPath)
+	if err != nil {
+		return err
+	}
+	app, ok := apps.Find(id)
+	if !ok {
+		return fmt.Errorf("no existe la app %q", id)
+	}
+	if err := v.E.CheckReady(); err != nil {
+		return err
+	}
+	argv, err := desktop.SplitExec(app.Exec)
+	if err != nil {
+		return err
+	}
+	p, err := v.E.PrepareApp(argv, app.Isolate)
+	if err != nil {
+		return err
+	}
+	_, err = v.E.Launch(p, true)
+	return err
+}
+
+// NeedsCloseWarning indica si conviene avisar de que la app ya está abierta fuera.
+func NeedsCloseWarning(a AppView) bool {
+	if a.Outside == 0 || a.Running > 0 {
+		return false
+	}
+	argv, _ := desktop.SplitExec(a.App.Exec)
+	return len(argv) == 0 || !a.App.Isolate || launcher.Kind(argv[0]) == launcher.NotBrowser
+}
+
+func (v *VM) elevate(args ...string) error {
+	code, err := v.E.Elevate(args)
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return fmt.Errorf("operación cancelada o fallida (código %d)", code)
+	}
+	return nil
+}
+
+// SetMode cambia el modo (pide contraseña de administrador).
+func (v *VM) SetMode(m config.Mode) error { return v.elevate("mode", string(m)) }
+
+// SetKillSwitch activa o desactiva el kill switch.
+func (v *VM) SetKillSwitch(on bool) error { return v.elevate("set", "kill-switch", onOff(on)) }
+
+// SetLAN activa o desactiva el acceso a la red local.
+func (v *VM) SetLAN(on bool) error { return v.elevate("set", "lan", onOff(on)) }
+
+// StartService arranca el servicio.
+func (v *VM) StartService() error { return v.elevate("apply") }
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}
+
+// IPs consulta la IP pública fuera y dentro de vpnway.
+func (v *VM) IPs() (outside, inside string) {
+	outside, err := v.E.PublicIP()
+	if err != nil {
+		outside = "sin conexión"
+	}
+	if err := v.E.CheckReady(); err != nil {
+		return outside, "servicio apagado"
+	}
+	p, err := v.E.PrepareApp([]string{v.E.Self, "ip"}, false)
+	if err != nil {
+		return outside, "error"
+	}
+	out, err := v.E.Capture(p)
+	inside = strings.TrimSpace(out)
+	if err != nil || inside == "" {
+		inside = "bloqueada"
+	}
+	return outside, inside
+}

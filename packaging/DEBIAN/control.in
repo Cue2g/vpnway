@@ -1,0 +1,18 @@
+Package: vpnway
+Version: @VERSION@
+Section: net
+Priority: optional
+Architecture: @ARCH@
+Maintainer: vpnway <vpnway@localhost>
+Installed-Size: @SIZE@
+Depends: iproute2, nftables, network-manager, systemd, polkitd, pkexec, libgl1, libx11-6, libxcursor1, libxrandr2, libxinerama1, libxi6, libxxf86vm1, libwayland-client0, libwayland-cursor0, libwayland-egl1, libxkbcommon0
+Recommends: iptables
+Homepage: https://localhost/vpnway
+Description: elige qué aplicaciones salen por la VPN y cuáles no
+ vpnway hace "split tunneling" por aplicación sobre cualquier VPN de
+ NetworkManager (OpenVPN, WireGuard...). Las apps que eliges se ejecutan en
+ una red aislada (network namespace) cuyo tráfico se enruta por la VPN o
+ directo según el modo:
+  - vpn-only: solo las apps elegidas usan la VPN.
+  - direct-except: todo usa la VPN salvo las apps elegidas.
+ Incluye kill switch, proxy DNS, CLI y una interfaz gráfica.

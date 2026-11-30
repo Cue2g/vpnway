@@ -1,0 +1,6 @@
+ip -4 route flush table 5151
+ip -4 route flush table 5152
+ip -6 route flush table 5151
+ip -6 route flush table 5152
+ip -4 route replace unreachable default metric 9999 table 5151
+ip -4 rule add pref 5200 iif vw-host lookup 5151

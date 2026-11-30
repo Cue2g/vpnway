@@ -1,0 +1,5 @@
+{
+  "mode": "vpn-only",
+  "kill_switch": true,
+  "allow_lan": true
+}

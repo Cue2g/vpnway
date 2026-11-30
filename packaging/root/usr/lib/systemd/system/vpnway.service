@@ -1,0 +1,21 @@
+[Unit]
+Description=vpnway - elige qué apps salen por la VPN
+Documentation=file:///usr/share/doc/vpnway/README.md
+After=network-online.target NetworkManager.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/vpnway daemon
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=vpnway
+RuntimeDirectoryMode=0755
+# Sin aislamiento de sistema de ficheros a propósito: `ip netns add` monta el
+# namespace en /run/netns y debe verse desde fuera del servicio.
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_ADMIN CAP_SYS_PTRACE CAP_DAC_OVERRIDE CAP_KILL
+
+[Install]
+WantedBy=multi-user.target

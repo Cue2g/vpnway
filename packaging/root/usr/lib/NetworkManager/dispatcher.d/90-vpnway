@@ -1,0 +1,8 @@
+#!/bin/sh
+# vpnway: avisa al servicio de cambios de red para que reaplique al instante.
+case "$2" in
+    up|down|vpn-up|vpn-down|dhcp4-change|dhcp6-change|connectivity-change)
+        systemctl reload vpnway.service >/dev/null 2>&1 || true
+        ;;
+esac
+exit 0

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=vpnway
+GenericName=Túnel dividido por aplicación
+Comment=Elige qué aplicaciones salen por la VPN y cuáles no
+Exec=/usr/bin/vpnway gui
+Icon=vpnway
+Terminal=false
+Categories=Network;Security;Utility;
+Keywords=vpn;split;tunnel;proxy;red;
+StartupWMClass=vpnway
