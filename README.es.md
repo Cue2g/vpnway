@@ -113,6 +113,11 @@ vía `10.153.0.1`. En el lado del host, `vw-host` (`10.153.0.1`) es por donde sa
 el tráfico, y `ip rule` lo manda a la interfaz de la VPN o a la de la LAN según el
 modo.
 
+`10.153.0.1` y `10.153.0.2` son direcciones privadas punto a punto
+(`10.153.0.0/30`) del enlace virtual entre el host y el namespace. No son tu IP
+pública: nunca salen del equipo, y la dirección que ve un servidor remoto es
+siempre la de la VPN o la de tu operador.
+
 ### ¿Por qué un network namespace?
 
 La primera opción que se evaluó fue marcar paquetes por **cgroup v2** con

@@ -112,6 +112,11 @@ route via `10.153.0.1`. On the host side, `vw-host` (`10.153.0.1`) is where the
 traffic comes out, and `ip rule` sends it to the VPN interface or to the LAN
 interface depending on the mode.
 
+`10.153.0.1` and `10.153.0.2` are private point-to-point addresses
+(`10.153.0.0/30`) for the virtual link between the host and the namespace. They
+are not your public IP: they never leave the machine, and the address a remote
+server sees is always the VPN's or your ISP's.
+
 ### Why a network namespace?
 
 The first approach considered was marking packets by **cgroup v2** with nftables.
