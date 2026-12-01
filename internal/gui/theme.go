@@ -19,6 +19,15 @@ func hex(s string) color.NRGBA {
 
 func withAlpha(c color.NRGBA, a uint8) color.NRGBA { c.A = a; return c }
 
+// mixColor mezcla dos colores (t=0 devuelve a, t=1 devuelve b).
+func mixColor(a, b color.NRGBA, t float64) color.NRGBA {
+	mix := func(x, y uint8) uint8 { return uint8(float64(x)*(1-t) + float64(y)*t) }
+	return color.NRGBA{R: mix(a.R, b.R), G: mix(a.G, b.G), B: mix(a.B, b.B), A: 0xff}
+}
+
+// shadowColor es el color base de las sombras de tarjetas y nodos.
+var shadowColor = color.NRGBA{A: 0x7a}
+
 // Paleta.
 var (
 	colBg      = hex("#0A0F1E")

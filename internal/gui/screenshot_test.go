@@ -27,8 +27,9 @@ func TestScreenshots(t *testing.T) {
 	w := test.NewWindow(nil)
 	u := newUI(v, w)
 	w.SetContent(u.Build())
-	w.Resize(fyne.NewSize(1000, 760))
+	w.Resize(fyne.NewSize(1040, 1000))
 	shot := func(name string) {
+		w.Canvas().Refresh(w.Content())
 		f, _ := os.Create(filepath.Join(dir, name+".png"))
 		png.Encode(f, w.Canvas().Capture())
 		f.Close()

@@ -114,6 +114,32 @@ func TestTheme(t *testing.T) {
 	}
 }
 
+func TestColumnLayoutGaps(t *testing.T) {
+	mk := func(h float32) *canvas.Rectangle {
+		r := canvas.NewRectangle(color.Transparent)
+		r.SetMinSize(fyne.NewSize(10, h))
+		return r
+	}
+	a, b, c := mk(10), mk(20), mk(30)
+	box := container.New(columnLayout{gap: 8}, a, b, c)
+	box.Resize(fyne.NewSize(100, 100))
+	for i, want := range []float32{0, 18, 46} {
+		if got := []*canvas.Rectangle{a, b, c}[i].Position().Y; got != want {
+			t.Fatalf("objeto %d en y=%v, quiero %v", i, got, want)
+		}
+	}
+	if a.Size().Width != 100 || b.Size().Width != 100 || c.Size().Width != 100 {
+		t.Fatal("el layout debe estirar al ancho disponible")
+	}
+
+	d, e := mk(10), mk(20)
+	centered := container.New(columnLayout{gap: 8, center: true}, d, e)
+	centered.Resize(fyne.NewSize(100, 100))
+	if d.Position().Y != 31 || e.Position().Y != 49 {
+		t.Fatalf("centrado vertical: d=%v e=%v", d.Position().Y, e.Position().Y)
+	}
+}
+
 func TestShieldSVGValid(t *testing.T) {
 	for _, tone := range []vm.Tone{vm.ToneGood, vm.ToneDirect, vm.ToneDanger, vm.ToneWarning, vm.ToneOff, "desconocido"} {
 		svg := string(ShieldSVG(tone))
@@ -147,6 +173,14 @@ func findTexts(o fyne.CanvasObject, out *[]string) {
 		findTexts(x.Content, out)
 	case *tapCard:
 		findTexts(x.content, out)
+	case *appRow:
+		findTexts(x.content, out)
+	case *topoWidget:
+		if x.renderer != nil {
+			for _, obj := range x.renderer.objs {
+				findTexts(obj, out)
+			}
+		}
 	}
 }
 
@@ -166,10 +200,10 @@ func TestBuildAndApplyStates(t *testing.T) {
 
 	// Apagado.
 	u.Apply(v.State())
-	if !strings.Contains(allText(root), "SERVICIO APAGADO") || u.startBtn.Hidden {
+	if !strings.Contains(allText(root), "SERVICIO APAGADO") || u.startBtn.Hidden || !u.ipBtn.Hidden {
 		t.Fatal("off state")
 	}
-	if !strings.Contains(allText(root), "Aún no has elegido") {
+	if !strings.Contains(allText(root), "Añade tu primera app") {
 		t.Fatal("empty state")
 	}
 
@@ -182,22 +216,25 @@ func TestBuildAndApplyStates(t *testing.T) {
 	s := v.State()
 	u.Apply(s)
 	txt := allText(root)
-	for _, want := range []string{"APPS PROTEGIDAS", "VPN · TunnelBear Spain", "LAN · enp5s0", "Kill switch", "Apps que salen por la VPN", "Brave", "● Activa · 1 proceso", "VPN"} {
+	for _, want := range []string{"APPS PROTEGIDAS", "VPN · TunnelBear Spain", "LAN · enp5s0", "Kill switch", "Apps que salen por la VPN", "Brave", "● Activa · 1 proceso", "VÍA VPN", "VÍA DIRECTA", "Resto del equipo"} {
 		if !strings.Contains(txt, want) {
 			t.Errorf("falta %q", want)
 		}
 	}
-	if !u.startBtn.Hidden || !u.kill.Checked || !u.lan.Checked || !u.empty.Visible() == false && len(u.grid.Objects) != 1 {
+	if !u.startBtn.Hidden || !u.kill.Checked || !u.lan.Checked {
 		t.Fatal("widgets")
+	}
+	if u.ipBtn.Hidden {
+		t.Fatal("ip button should be visible when service is running")
 	}
 	if u.modeChecks[config.ModeVPNOnly].Text != "●" || u.modeChecks[config.ModeDirectExcept].Text != "○" {
 		t.Fatal("mode highlight")
 	}
-	// Repintar con el mismo estado no reconstruye la rejilla.
-	first := u.grid.Objects[0]
+	// Repintar con el mismo estado no reconstruye el mapa.
+	gen := u.topo.gen
 	u.Apply(s)
-	if u.grid.Objects[0] != first {
-		t.Fatal("grid rebuilt unnecessarily")
+	if u.topo.gen != gen {
+		t.Fatal("topology rebuilt unnecessarily")
 	}
 
 	// Modo directo + otro proceso + error.
@@ -208,7 +245,7 @@ func TestBuildAndApplyStates(t *testing.T) {
 	s.Err = "algo raro"
 	u.Apply(s)
 	txt = allText(root)
-	if !strings.Contains(txt, "DIRECTO") || !strings.Contains(txt, "htop") || !strings.Contains(txt, "algo raro") {
+	if !strings.Contains(txt, "VÍA DIRECTA") || !strings.Contains(txt, "htop") || !strings.Contains(txt, "algo raro") {
 		t.Fatal(txt)
 	}
 	// VPN caída y sin apps.
@@ -216,24 +253,151 @@ func TestBuildAndApplyStates(t *testing.T) {
 	s.Apps = nil
 	s.Others = nil
 	u.Apply(s)
-	if !strings.Contains(allText(root), "VPN desconectada") || !u.empty.Visible() {
+	if !strings.Contains(allText(root), "VPN desconectada") || !strings.Contains(allText(root), "Añade tu primera app") {
 		t.Fatal("vpn down")
 	}
 }
 
-func TestAppCardVariants(t *testing.T) {
-	test.NewTempApp(t)
-	u := newUI(newVM(t), test.NewWindow(nil))
-	s := vm.State{Mode: config.ModeVPNOnly, Badge: "VPN"}
-	warn := u.appCard(vm.AppView{App: config.App{ID: "s", Name: "Spotify", Exec: "spotify"}, Outside: 2}, s)
-	if !strings.Contains(allText(warn), "Abierta fuera") {
-		t.Fatal("warning card")
+func TestTopologyMetricsAndBezier(t *testing.T) {
+	topo := newTopology(topoCallbacks{})
+	topo.s = vm.State{Mode: config.ModeVPNOnly}
+	h0 := topo.measure(topoMinWidth).height
+	topo.s.Apps = []vm.AppView{
+		{App: config.App{ID: "a"}},
+		{App: config.App{ID: "b"}},
 	}
-	icon := filepath.Join(t.TempDir(), "i.png")
-	os.WriteFile(icon, []byte("not really a png"), 0o644)
-	closed := u.appCard(vm.AppView{App: config.App{ID: "x", Name: "X", Exec: "x"}, IconPath: icon}, s)
+	h2 := topo.measure(topoMinWidth).height
+	if h2 <= h0 {
+		t.Fatalf("height should grow with apps: %v -> %v", h0, h2)
+	}
+	if m := topo.measure(100); m.width != topoMinWidth {
+		t.Fatalf("width should clamp to minimum: %v", m.width)
+	}
+	p0, p1 := fyne.NewPos(0, 0), fyne.NewPos(10, 10)
+	p2, p3 := fyne.NewPos(20, 10), fyne.NewPos(30, 0)
+	if got := bezierAt(p0, p1, p2, p3, 0); got != p0 {
+		t.Fatalf("bezier start: %v", got)
+	}
+	if got := bezierAt(p0, p1, p2, p3, 1); got != p3 {
+		t.Fatalf("bezier end: %v", got)
+	}
+}
+
+func TestTopologyHoverAndFlows(t *testing.T) {
+	a := test.NewTempApp(t)
+	v := newVM(t)
+	u, w := Setup(a, v)
+	defer w.Close()
+	w.SetContent(u.Build())
+
+	status.Write(v.E.StatusPath, status.Status{Running: true, Applied: true, Version: "0.1", Mode: config.ModeVPNOnly, KillSwitch: true, AllowLAN: true,
+		Info: netinfo.Info{VPNUp: true, VPNName: "TunnelBear Spain", VPNDev: "tun0", LANDev: "enp5s0", LANGateway: "192.168.0.1"}, UpdatedAt: time.Now()})
+	for _, e := range v.Installed("brave") {
+		v.Add(e)
+	}
+	s := v.State()
+	if len(s.Apps) == 0 {
+		t.Fatal("expected an app")
+	}
+	s.Apps[0].Running = 3
+	u.Apply(s)
+
+	r := u.topo.renderer
+	if r == nil || len(r.rows) == 0 || len(r.rowLinks) == 0 {
+		t.Fatal("rows")
+	}
+	base := r.rowLinks[0].StrokeWidth
+	r.rows[0].MouseIn(nil)
+	if r.rowLinks[0].StrokeWidth <= base {
+		t.Fatal("hover should highlight the link")
+	}
+	r.rows[0].MouseOut()
+	if r.rowLinks[0].StrokeWidth != base {
+		t.Fatal("unhover should restore the link")
+	}
+	if len(r.flows) == 0 {
+		t.Fatal("active app should have a flow dot")
+	}
+}
+
+func TestAppRowVariants(t *testing.T) {
+	test.NewTempApp(t)
+	topo := newTopology(topoCallbacks{})
+	s := vm.State{Mode: config.ModeVPNOnly, Badge: "VPN"}
+	warn := topo.buildRow(vm.AppView{App: config.App{ID: "s", Name: "Spotify", Exec: "spotify"}, Outside: 2}, s, colGood)
+	if !strings.Contains(allText(warn), "Abierta fuera") {
+		t.Fatal("warning row")
+	}
+	closed := topo.buildRow(vm.AppView{App: config.App{ID: "x", Name: "X", Exec: "x"}}, s, colGood)
 	if !strings.Contains(allText(closed), "Cerrada") {
-		t.Fatal("closed card")
+		t.Fatal("closed row")
+	}
+	active := topo.buildRow(vm.AppView{App: config.App{ID: "b", Name: "Brave", Exec: "brave"}, Running: 2}, s, colGood)
+	if !strings.Contains(allText(active), "Activa · 2 procesos") {
+		t.Fatal("active row")
+	}
+	vpnEmpty := topo.buildEmptyRow(colGood, false)
+	if !strings.Contains(allText(vpnEmpty), "sale por la VPN") {
+		t.Fatal("empty VPN row")
+	}
+	directEmpty := topo.buildEmptyRow(colDirect, true)
+	if !strings.Contains(allText(directEmpty), "sale sin VPN") {
+		t.Fatal("empty direct row")
+	}
+}
+
+func TestTopologyBands(t *testing.T) {
+	a := test.NewTempApp(t)
+	v := newVM(t)
+	u, w := Setup(a, v)
+	defer w.Close()
+	w.SetContent(u.Build())
+
+	status.Write(v.E.StatusPath, status.Status{Running: true, Applied: true, Version: "0.1", Mode: config.ModeVPNOnly, KillSwitch: true, AllowLAN: true,
+		Info: netinfo.Info{VPNUp: true, VPNName: "TunnelBear Spain", VPNDev: "tun0", LANDev: "enp5s0", LANGateway: "192.168.0.1"}, UpdatedAt: time.Now()})
+	for _, e := range v.Installed("brave") {
+		v.Add(e)
+	}
+	u.Apply(v.State())
+	if u.topo.renderer.appsBand != 0 {
+		t.Fatal("apps should start in VPN band")
+	}
+	if u.topo.renderer.restBand != 1 {
+		t.Fatal("rest should be in direct band")
+	}
+
+	s := v.State()
+	s.Mode = config.ModeDirectExcept
+	s.Tone = vm.ToneDirect
+	s.Badge = vm.BadgeFor(config.ModeDirectExcept)
+	u.Apply(s)
+	if u.topo.renderer.appsBand != 1 {
+		t.Fatal("apps should move to direct band")
+	}
+	if u.topo.renderer.restBand != 0 {
+		t.Fatal("rest should move to VPN band")
+	}
+}
+
+func TestTopologyReusesRenderer(t *testing.T) {
+	a := test.NewTempApp(t)
+	v := newVM(t)
+	u, w := Setup(a, v)
+	defer w.Close()
+	w.SetContent(u.Build())
+
+	u.Apply(v.State())
+	gen := u.topo.gen
+	u.Apply(v.State())
+	if u.topo.gen != gen {
+		t.Fatal("same state should not rebuild topology")
+	}
+}
+
+func TestTopologyShadows(t *testing.T) {
+	r := cardRect(colSurface, colBorder, 14)
+	if r.Shadow.BlurRadius == 0 {
+		t.Fatal("card shadow expected")
 	}
 }
 
@@ -341,8 +505,19 @@ func TestTapCardAndHelpers(t *testing.T) {
 	if plural(1, "a", "as") != "1 a" || plural(3, "a", "as") != "3 as" {
 		t.Fatal("plural")
 	}
-	if gridSignature(vm.State{Mode: "m"}) != "m" {
+	if topoSignature(vm.State{Mode: "m"}) == "" {
 		t.Fatal("sig")
+	}
+	a := vm.State{Mode: "m"}
+	b := a
+	b.Status.Info.LANGateway = "192.168.0.1"
+	if topoSignature(a) == topoSignature(b) {
+		t.Fatal("sig should change with LAN gateway")
+	}
+	appState := a
+	appState.Apps = []vm.AppView{{App: config.App{ID: "x", Name: "X"}, IconPath: "/tmp/x.png"}}
+	if topoSignature(a) == topoSignature(appState) {
+		t.Fatal("sig should change with app icon")
 	}
 }
 

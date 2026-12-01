@@ -85,7 +85,7 @@ func BadgeFor(m config.Mode) string {
 // SectionTitle es el título de la lista de apps según el modo.
 func SectionTitle(m config.Mode) string {
 	if m == config.ModeDirectExcept {
-		return "Apps que salen DIRECTO (sin VPN)"
+		return "Apps que salen sin VPN"
 	}
 	return "Apps que salen por la VPN"
 }

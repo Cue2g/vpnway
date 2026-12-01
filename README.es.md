@@ -222,8 +222,11 @@ borra además `/etc/vpnway`, `/var/lib/vpnway` y `/run/vpnway`.
    - ⚪ **Servicio apagado** — pulsa **Encender servicio**.
 4. Elige el modo pulsando una de las dos tarjetas grandes.
 5. Pulsa **Añadir app** y elige de la lista (Brave, Firefox, Spotify…).
-6. Pulsa **Abrir** en la tarjeta de la app, o usa su entrada de menú
-   **"(vía vpnway)"**.
+6. Pulsa **Abrir** en la fila de la app dentro del mapa de conexiones, o usa su
+   entrada de menú **"(vía vpnway)"**. El mapa muestra los dos carriles de salida
+   (VPN y directa), el resto del equipo y qué apps están activas; pasa el ratón
+   por una fila para resaltar su enlace y pulsa el nodo de VPN o Internet para ver
+   los detalles.
 7. Pulsa **Comprobar IP** para comparar tu IP normal con la que ven las webs desde
    vpnway.
 

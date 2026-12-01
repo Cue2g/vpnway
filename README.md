@@ -220,7 +220,10 @@ also removes `/etc/vpnway`, `/var/lib/vpnway` and `/run/vpnway`.
    - ⚪ **Service off** — press **Start service**.
 4. Pick a mode by clicking one of the two large cards.
 5. Press **Add app** and choose from the list (Brave, Firefox, Spotify, …).
-6. Press **Open** on the app card, or use its **"(via vpnway)"** menu entry.
+6. Press **Open** on the app row in the connection map, or use its
+   **"(via vpnway)"** menu entry. The map also shows the two exit lanes (VPN and
+   direct), the rest of the machine, and which apps are active; hover a row to
+   highlight its link and click the VPN or Internet node for details.
 7. Press **Check IP** to compare your normal IP with the one seen from vpnway.
 
 Some apps are single-instance (Spotify, Discord, VS Code, …): close them before

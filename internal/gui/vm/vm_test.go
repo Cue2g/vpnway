@@ -110,7 +110,7 @@ func TestBadgeAndSection(t *testing.T) {
 	if BadgeFor(config.ModeVPNOnly) != "VPN" || BadgeFor(config.ModeDirectExcept) != "DIRECTO" {
 		t.Fatal("badge")
 	}
-	if !strings.Contains(SectionTitle(config.ModeVPNOnly), "VPN") || !strings.Contains(SectionTitle(config.ModeDirectExcept), "DIRECTO") {
+	if !strings.Contains(SectionTitle(config.ModeVPNOnly), "VPN") || !strings.Contains(SectionTitle(config.ModeDirectExcept), "sin VPN") {
 		t.Fatal("section")
 	}
 }
