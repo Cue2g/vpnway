@@ -24,7 +24,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc libgl1-mesa-dev libxxf86vm-dev xorg-dev
+            gcc libgl1-mesa-dev libxxf86vm-dev xorg-dev \
+            libwayland-dev libxkbcommon-dev
 
       - name: Build package
         run: make deb VERSION="${GITHUB_REF_NAME#v}"
