@@ -9,9 +9,9 @@ NetworkManager VPN and which use your normal connection — no more all-or-nothi
 ![Platform Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 ![GUI Fyne](https://img.shields.io/badge/GUI-Fyne-5B4B8A)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)
+![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-blue)
 
-> **Status:** early (0.1.0). Developed and tested on Ubuntu 26.04 (amd64) with an
+> **Status:** version 1.0.0. Developed and tested on Ubuntu 26.04 (amd64) with an
 > OpenVPN connection managed by NetworkManager. WireGuard is covered by automated
 > tests but has not been verified on real hardware yet.
 
@@ -176,14 +176,16 @@ changes can move a process out of it.
 
 ### Install the package
 
+Download the `.deb` from [GitHub Releases](https://github.com/Cue2g/vpnway/releases/latest):
+
 ```sh
-sudo apt install ./vpnway_0.1.0_amd64.deb
+sudo apt install ./vpnway_1.0.0_amd64.deb
 ```
 
 If you built it locally, the file is under `build/`:
 
 ```sh
-sudo apt install ./build/vpnway_0.1.0_amd64.deb
+sudo apt install ./build/vpnway_1.0.0_amd64.deb
 ```
 
 The service is enabled and started automatically, including after a reboot. Open
@@ -419,7 +421,7 @@ Requirements: Go ≥ 1.26, `gcc`, `libgl1-mesa-dev` and `libxxf86vm-dev`.
 sudo apt install golang gcc libgl1-mesa-dev libxxf86vm-dev
 make test
 make deb
-sudo apt install ./build/vpnway_0.1.0_amd64.deb
+sudo apt install ./build/vpnway_1.0.0_amd64.deb
 ```
 
 `make deb` runs the full test suite first: if anything fails, the package is not

@@ -9,9 +9,9 @@ VPN de NetworkManager y cuáles por tu conexión normal — se acabó el todo o 
 ![Plataforma Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
 ![Licencia MIT](https://img.shields.io/badge/license-MIT-green)
 ![GUI Fyne](https://img.shields.io/badge/GUI-Fyne-5B4B8A)
-![Versión 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)
+![Versión 1.0.0](https://img.shields.io/badge/version-1.0.0-blue)
 
-> **Estado:** versión temprana (0.1.0). Desarrollado y probado en Ubuntu 26.04
+> **Estado:** versión 1.0.0. Desarrollado y probado en Ubuntu 26.04
 > (amd64) con una conexión OpenVPN gestionada por NetworkManager. WireGuard está
 > cubierto por pruebas automáticas, pero todavía no se ha verificado en un equipo
 > real.
@@ -178,14 +178,16 @@ los cambios de cgroup pueden sacar un proceso de él.
 
 ### Instalar el paquete
 
+Descarga el `.deb` desde [GitHub Releases](https://github.com/Cue2g/vpnway/releases/latest):
+
 ```sh
-sudo apt install ./vpnway_0.1.0_amd64.deb
+sudo apt install ./vpnway_1.0.0_amd64.deb
 ```
 
 Si lo has compilado en local, el fichero está en `build/`:
 
 ```sh
-sudo apt install ./build/vpnway_0.1.0_amd64.deb
+sudo apt install ./build/vpnway_1.0.0_amd64.deb
 ```
 
 El servicio se habilita y arranca solo, también tras reiniciar. Abre **vpnway**
@@ -422,7 +424,7 @@ Requisitos: Go ≥ 1.26, `gcc`, `libgl1-mesa-dev` y `libxxf86vm-dev`.
 sudo apt install golang gcc libgl1-mesa-dev libxxf86vm-dev
 make test
 make deb
-sudo apt install ./build/vpnway_0.1.0_amd64.deb
+sudo apt install ./build/vpnway_1.0.0_amd64.deb
 ```
 
 `make deb` ejecuta antes toda la batería de tests: si algo falla, no se compila el

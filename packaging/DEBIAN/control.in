@@ -7,7 +7,7 @@ Maintainer: vpnway <vpnway@localhost>
 Installed-Size: @SIZE@
 Depends: iproute2, nftables, network-manager, systemd, polkitd, pkexec, libgl1, libx11-6, libxcursor1, libxrandr2, libxinerama1, libxi6, libxxf86vm1, libwayland-client0, libwayland-cursor0, libwayland-egl1, libxkbcommon0
 Recommends: iptables
-Homepage: https://localhost/vpnway
+Homepage: https://github.com/Cue2g/vpnway
 Description: elige qué aplicaciones salen por la VPN y cuáles no
  vpnway hace "split tunneling" por aplicación sobre cualquier VPN de
  NetworkManager (OpenVPN, WireGuard...). Las apps que eliges se ejecutan en
