@@ -58,12 +58,12 @@ func roundRect(fill, stroke color.Color, radius float32) *canvas.Rectangle {
 
 // Reglas de maqueta de la ventana.
 const (
-	pagePadX      = 24
-	pagePadTop    = 16
-	pagePadBottom = 12
-	sectionGap    = 24
-	cardPad       = 16
-	itemGap       = 8
+	pagePadX      = 16
+	pagePadTop    = 10
+	pagePadBottom = 8
+	sectionGap    = 16
+	cardPad       = 12
+	itemGap       = 6
 )
 
 // cardRect es una tarjeta de sección con sombra suave.
@@ -205,8 +205,6 @@ type UI struct {
 	shield     *canvas.Image
 	title      *canvas.Text
 	subtitle   *widget.Label
-	chips      *fyne.Container
-	info       *fyne.Container
 	scroll     *container.Scroll
 	ipOut      *canvas.Text
 	ipIn       *canvas.Text
@@ -247,100 +245,98 @@ func (u *UI) buildHeader() fyne.CanvasObject {
 	u.glow = canvas.NewCircle(withAlpha(colOff, 0x30))
 	u.shield = canvas.NewImageFromResource(ShieldResource(vm.ToneOff))
 	u.shield.FillMode = canvas.ImageFillContain
-	u.shield.SetMinSize(fyne.NewSize(86, 86))
-	glowBox := container.NewGridWrap(fyne.NewSize(124, 124), container.NewStack(u.glow, container.NewCenter(u.shield)))
+	u.shield.SetMinSize(fyne.NewSize(60, 60))
+	glowBox := container.NewGridWrap(fyne.NewSize(92, 92), container.NewStack(u.glow, container.NewCenter(u.shield)))
 
-	u.title = text("vpnway", colText, 30, true)
+	u.title = text("vpnway", colText, 24, true)
 	u.subtitle = widget.NewLabel("Cargando…")
 	u.subtitle.SizeName = theme.SizeNameText
 	u.subtitle.Importance = widget.LowImportance
 	u.subtitle.Wrapping = fyne.TextWrapWord
-	u.chips = container.NewHBox()
-	brand := container.NewHBox(text("vpnway", colMuted, 12, true), text("· elige por dónde sale cada app", colMuted, 12, false))
-	info := container.New(columnLayout{gap: 4, center: true}, brand, u.title, u.subtitle, u.chips)
-	u.info = info
+	brand := text("vpnway", colMuted, 11, true)
+	info := container.New(columnLayout{gap: 2, center: true}, brand, u.title, u.subtitle)
 
-	u.ipOut = text("—", colText, 18, true)
-	u.ipIn = text("—", colGood, 18, true)
+	u.ipOut = text("—", colText, 15, true)
+	u.ipIn = text("—", colGood, 15, true)
 	u.ipBtn = widget.NewButtonWithIcon("Comprobar IP", theme.SearchIcon(), u.checkIPs)
-	u.startBtn = widget.NewButtonWithIcon("Encender servicio", theme.MediaPlayIcon(), u.startService)
+	u.startBtn = widget.NewButtonWithIcon("Encender", theme.MediaPlayIcon(), u.startService)
 	u.startBtn.Importance = widget.HighImportance
 	u.startBtn.Hide()
 	// Mismo hueco para ambos botones: al apagar el servicio se ofrece encenderlo
 	// en lugar de comprobar la IP, sin cambiar la altura de la tarjeta.
 	ipActions := container.NewStack(u.ipBtn, u.startBtn)
-	ipTop := container.New(columnLayout{gap: 8},
-		container.New(columnLayout{gap: 4}, text("TU IP NORMAL", colMuted, 11, true), u.ipOut),
-		container.New(columnLayout{gap: 4}, text("IP DE VPNWAY", colMuted, 11, true), u.ipIn),
+	ipTop := container.New(columnLayout{gap: 6},
+		container.New(columnLayout{gap: 2}, text("TU IP NORMAL", colMuted, 10, true), u.ipOut),
+		container.New(columnLayout{gap: 2}, text("IP DE VPNWAY", colMuted, 10, true), u.ipIn),
 	)
 	ipCard := container.NewStack(
-		cardRect(withAlpha(colSurface, 0xdd), colBorder, 14),
+		cardRect(withAlpha(colSurface, 0xdd), colBorder, 12),
 		container.New(layout.NewCustomPaddedLayout(cardPad, cardPad, cardPad, cardPad),
 			container.NewBorder(ipTop, ipActions, nil, nil)),
 	)
 	row := container.NewBorder(nil, nil,
 		container.NewCenter(glowBox),
-		container.NewGridWrap(fyne.NewSize(230, 180), ipCard),
+		container.NewGridWrap(fyne.NewSize(190, 118), ipCard),
 		info)
-	return container.NewStack(u.headerBg, container.New(layout.NewCustomPaddedLayout(16, 16, pagePadX, pagePadX), row))
+	return container.NewStack(u.headerBg, container.New(layout.NewCustomPaddedLayout(12, 12, pagePadX, pagePadX), row))
 }
 
 func (u *UI) modeCard(m config.Mode, title, desc string, icon fyne.Resource) fyne.CanvasObject {
-	box := cardRect(colSurface, colBorder, 16)
+	box := cardRect(colSurface, colBorder, 12)
 	u.modeBoxes[m] = box
-	check := text("○", colMuted, 20, true)
+	check := text("○", colMuted, 16, true)
 	u.modeChecks[m] = check
 	img := canvas.NewImageFromResource(icon)
 	img.FillMode = canvas.ImageFillContain
-	img.SetMinSize(fyne.NewSize(24, 24))
+	img.SetMinSize(fyne.NewSize(18, 18))
 	top := container.NewHBox(
-		container.NewGridWrap(fyne.NewSize(24, 24), img),
-		text(title, colText, 16, true),
+		container.NewGridWrap(fyne.NewSize(18, 18), img),
+		text(title, colText, 13, true),
 		layout.NewSpacer(),
 		check,
 	)
-	body := minHeight(48, mutedLabel(desc, theme.SizeNameText))
+	body := minHeight(38, mutedLabel(desc, theme.SizeNameCaptionText))
 	content := container.New(columnLayout{gap: itemGap}, top, body)
-	padded := container.New(layout.NewCustomPaddedLayout(cardPad, cardPad, cardPad, cardPad), content)
+	padded := container.New(layout.NewCustomPaddedLayout(10, 10, cardPad, cardPad), content)
 	return newTapCard(container.NewStack(box, padded), func() { u.chooseMode(m) })
 }
 
 func (u *UI) buildModes() fyne.CanvasObject {
 	return container.New(columnLayout{gap: itemGap},
-		text("MODO", colMuted, 11, true),
+		text("MODO", colMuted, 10, true),
 		container.NewGridWithColumns(2,
-			u.modeCard(config.ModeVPNOnly, "Solo mis apps por VPN", "Solo las apps que elijas salen por la VPN. El resto usa tu conexión normal.", ModeVPNIcon),
-			u.modeCard(config.ModeDirectExcept, "Todo por VPN, salvo mis apps", "Todo el equipo sale por la VPN. Solo las apps que elijas salen sin VPN.", ModeDirectIcon),
+			u.modeCard(config.ModeVPNOnly, "Solo mis apps", "Solo las apps elegidas van por la VPN.", ModeVPNIcon),
+			u.modeCard(config.ModeDirectExcept, "Todo salvo mis apps", "Todo va por la VPN salvo las apps elegidas.", ModeDirectIcon),
 		),
 	)
 }
 
 func (u *UI) buildSettings() fyne.CanvasObject {
-	u.kill = widget.NewCheck("Kill switch: si la salida elegida cae, bloquear esas apps", func(b bool) {
+	u.kill = widget.NewCheck("Kill switch", func(b bool) {
 		if !u.suppress {
 			u.elevated(func() error { return u.VM.SetKillSwitch(b) })
 		}
 	})
-	u.lan = widget.NewCheck("Permitir acceso a la red local (impresoras, NAS…)", func(b bool) {
+	u.lan = widget.NewCheck("Permitir LAN", func(b bool) {
 		if !u.suppress {
 			u.elevated(func() error { return u.VM.SetLAN(b) })
 		}
 	})
 	card := container.NewStack(
-		cardRect(colSurface, colBorder, 14),
-		container.New(layout.NewCustomPaddedLayout(12, 12, cardPad, cardPad),
+		cardRect(colSurface, colBorder, 12),
+		container.New(layout.NewCustomPaddedLayout(8, 8, cardPad, cardPad),
 			container.NewGridWithColumns(2, u.kill, u.lan)),
 	)
 	return container.New(columnLayout{gap: itemGap},
-		text("AJUSTES", colMuted, 11, true),
+		text("AJUSTES", colMuted, 10, true),
 		card,
 	)
 }
 
 func (u *UI) buildApps() fyne.CanvasObject {
-	u.section = text("Mapa de conexiones", colText, 20, true)
-	u.sectionSub = text("", colMuted, 12, false)
-	add := widget.NewButtonWithIcon("Añadir app", theme.ContentAddIcon(), u.showAddDialog)
+	u.section = text("Conexiones", colText, 16, true)
+	u.sectionSub = text("", colMuted, 10, false)
+	add := widget.NewButtonWithIcon("Añadir", theme.ContentAddIcon(), u.showAddDialog)
 	add.Importance = widget.HighImportance
 	u.topo = newTopology(topoCallbacks{
 		launch:  u.launch,
@@ -355,15 +351,15 @@ func (u *UI) buildApps() fyne.CanvasObject {
 	u.others.Importance = widget.LowImportance
 	u.others.Hide()
 	head := container.NewBorder(nil, nil, nil, add,
-		container.New(columnLayout{gap: 2}, u.section, u.sectionSub))
-	mapBody := container.New(columnLayout{gap: 12}, head, u.topo)
+		container.New(columnLayout{gap: 1}, u.section, u.sectionSub))
+	mapBody := container.New(columnLayout{gap: 10}, head, u.topo)
 	return container.New(columnLayout{gap: itemGap}, mapBody, u.others)
 }
 
 func (u *UI) buildFooter() fyne.CanvasObject {
-	u.footer = text("", colMuted, 11, false)
+	u.footer = text("", colMuted, 10, false)
 	return container.NewBorder(widget.NewSeparator(), nil, nil, nil,
-		container.New(layout.NewCustomPaddedLayout(8, 8, pagePadX, pagePadX), u.footer))
+		container.New(layout.NewCustomPaddedLayout(6, 6, pagePadX, pagePadX), u.footer))
 }
 
 // Apply pinta un estado (llamar en el hilo de la UI).
@@ -391,22 +387,6 @@ func (u *UI) Apply(s vm.State) {
 		u.ipIn.Refresh()
 	}
 
-	u.chips.Objects = nil
-	if s.Alive {
-		if s.Status.Info.VPNUp {
-			u.chips.Add(pill("VPN · "+s.Status.Info.VPNName, colGood))
-		} else {
-			u.chips.Add(pill("VPN desconectada", colDanger))
-		}
-		if s.Status.Info.LANDev != "" {
-			u.chips.Add(pill("LAN · "+s.Status.Info.LANDev, colAccent2))
-		}
-		if s.Status.KillSwitch {
-			u.chips.Add(pill("Kill switch", colWarning))
-		}
-	}
-	u.chips.Refresh()
-	u.info.Refresh() // los chips cambian la altura: recolocar el bloque
 	if s.Alive {
 		u.startBtn.Hide()
 		u.ipBtn.Show()
@@ -460,9 +440,6 @@ func (u *UI) Apply(s vm.State) {
 		}
 	}
 	foot := fmt.Sprintf("Actualizado %s", time.Now().Format("15:04:05"))
-	if s.Alive {
-		foot += fmt.Sprintf(" · Servicio %s · %d consultas DNS", s.Status.Version, s.Status.DNSQueries)
-	}
 	if s.Err != "" {
 		foot += " · ⚠ " + s.Err
 	}
@@ -777,7 +754,7 @@ func (u *UI) showAddDialog() {
 		}
 	})
 	d = dialog.NewCustom("Añadir app a vpnway", "Cerrar", content, u.Win)
-	d.Resize(fyne.NewSize(560, 520))
+	d.Resize(fyne.NewSize(500, 440))
 	d.Show()
 }
 
@@ -788,6 +765,6 @@ func Setup(a fyne.App, v *vm.VM) (*UI, fyne.Window) {
 	w := a.NewWindow("vpnway")
 	u := New(v, w)
 	w.SetContent(u.Build())
-	w.Resize(fyne.NewSize(1040, 1000))
+	w.Resize(fyne.NewSize(800, 720))
 	return u, w
 }

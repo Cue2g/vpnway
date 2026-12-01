@@ -102,7 +102,7 @@ func TestTheme(t *testing.T) {
 			t.Error(n)
 		}
 	}
-	if th.Size(theme.SizeNameText) != 14 || th.Size(theme.SizeNameHeadingText) != 28 || th.Size(theme.SizeNameScrollBar) <= 0 {
+	if th.Size(theme.SizeNameText) != 13 || th.Size(theme.SizeNameHeadingText) != 20 || th.Size(theme.SizeNameScrollBar) <= 0 {
 		t.Fatal("sizes")
 	}
 	for _, n := range []fyne.ThemeSizeName{theme.SizeNameSubHeadingText, theme.SizeNamePadding, theme.SizeNameInnerPadding, theme.SizeNameInputRadius} {
@@ -217,7 +217,7 @@ func TestBuildAndApplyStates(t *testing.T) {
 	s := v.State()
 	u.Apply(s)
 	txt := allText(root)
-	for _, want := range []string{"APPS PROTEGIDAS", "VPN · TunnelBear Spain", "LAN · enp5s0", "Kill switch", "Apps que salen por la VPN", "Brave", "● Activa · 1 proceso", "VÍA VPN", "VÍA DIRECTA", "Resto del equipo"} {
+	for _, want := range []string{"APPS PROTEGIDAS", "TunnelBear Spain", "LAN · enp5s0", "Kill switch", "Apps por VPN", "Brave", "● Activa · 1 proceso", "VÍA VPN", "VÍA DIRECTA", "Resto del equipo"} {
 		if !strings.Contains(txt, want) {
 			t.Errorf("falta %q", want)
 		}
@@ -337,13 +337,9 @@ func TestAppRowVariants(t *testing.T) {
 	if !strings.Contains(allText(active), "Activa · 2 procesos") {
 		t.Fatal("active row")
 	}
-	vpnEmpty := topo.buildEmptyRow(colGood, false)
-	if !strings.Contains(allText(vpnEmpty), "sale por la VPN") {
-		t.Fatal("empty VPN row")
-	}
-	directEmpty := topo.buildEmptyRow(colDirect, true)
-	if !strings.Contains(allText(directEmpty), "sale sin VPN") {
-		t.Fatal("empty direct row")
+	vpnEmpty := topo.buildEmptyRow(colGood)
+	if !strings.Contains(allText(vpnEmpty), "Pulsa para elegirla") {
+		t.Fatal("empty row")
 	}
 }
 

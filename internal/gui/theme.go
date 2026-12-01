@@ -124,17 +124,19 @@ func (Theme) Icon(n fyne.ThemeIconName) fyne.Resource { return theme.DefaultThem
 func (Theme) Size(n fyne.ThemeSizeName) float32 {
 	switch n {
 	case theme.SizeNameText:
-		return 14
+		return 13
 	case theme.SizeNameHeadingText:
-		return 28
+		return 20
 	case theme.SizeNameSubHeadingText:
-		return 18
+		return 15
+	case theme.SizeNameCaptionText:
+		return 10
 	case theme.SizeNamePadding:
-		return 6
+		return 4
 	case theme.SizeNameInnerPadding:
-		return 10
+		return 8
 	case theme.SizeNameInputRadius, theme.SizeNameSelectionRadius:
-		return 10
+		return 8
 	}
 	return theme.DefaultTheme().Size(n)
 }

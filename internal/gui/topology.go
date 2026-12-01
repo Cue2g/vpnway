@@ -19,19 +19,19 @@ import (
 // Medidas del mapa de conexiones. Siguen una retícula de 2 px: los carriles
 // comparten el mismo padding interno y las filas el mismo alto.
 const (
-	topoMinWidth  = 880
+	topoMinWidth  = 720
 	topoPad       = 0
-	topoPCWidth   = 156
-	topoPCHeight  = 132
-	topoGap       = 32
-	topoExitWidth = 176
-	topoExitH     = 96
-	topoBandGap   = 10
+	topoPCWidth   = 120
+	topoPCHeight  = 108
+	topoGap       = 24
+	topoExitWidth = 150
+	topoExitH     = 78
+	topoBandGap   = 8
 	topoBandPad   = 8
-	topoHeaderH   = 30
-	topoRowH      = 56
-	topoRowGap    = 8
-	topoRestH     = 56
+	topoHeaderH   = 26
+	topoRowH      = 48
+	topoRowGap    = 6
+	topoRestH     = 48
 )
 
 // topoCallbacks conecta el mapa con las acciones de la ventana.
@@ -399,11 +399,11 @@ func (r *topoRenderer) rebuild() {
 		r.bandIcon[b] = img
 		r.objs = append(r.objs, img)
 
-		t := text(title, colText, 12, true)
+		t := text(title, colText, 11, true)
 		r.bandTitle[b] = t
 		r.objs = append(r.objs, t)
 
-		st := text(status, statusCol, 11, false)
+		st := text(status, statusCol, 10, false)
 		st.Alignment = fyne.TextAlignTrailing
 		r.bandStatus[b] = st
 		r.objs = append(r.objs, st)
@@ -423,7 +423,7 @@ func (r *topoRenderer) rebuild() {
 
 	// 8. Filas de apps (o invitación a añadir la primera).
 	if len(s.Apps) == 0 {
-		r.emptyRow = r.t.buildEmptyRow(appsTone, m.appsBand == 1)
+		r.emptyRow = r.t.buildEmptyRow(appsTone)
 		r.objs = append(r.objs, r.emptyRow)
 	} else {
 		for i, a := range s.Apps {
@@ -511,14 +511,14 @@ func (r *topoRenderer) Layout(size fyne.Size) {
 	for b := 0; b < 2; b++ {
 		by := m.bandY(b)
 		icon := r.bandIcon[b]
-		icon.Move(fyne.NewPos(m.bandX+topoBandPad, by+6))
-		icon.Resize(fyne.NewSize(18, 18))
+		icon.Move(fyne.NewPos(m.bandX+topoBandPad, by+5))
+		icon.Resize(fyne.NewSize(16, 16))
 		title := r.bandTitle[b]
-		title.Move(fyne.NewPos(m.bandX+topoBandPad+24, by+7))
+		title.Move(fyne.NewPos(m.bandX+topoBandPad+20, by+5))
 		title.Resize(title.MinSize())
 		st := r.bandStatus[b]
-		st.Move(fyne.NewPos(m.bandX+topoBandPad, by+8))
-		st.Resize(fyne.NewSize(m.bandW-2*topoBandPad, 15))
+		st.Move(fyne.NewPos(m.bandX+topoBandPad, by+6))
+		st.Resize(fyne.NewSize(m.bandW-2*topoBandPad, 14))
 	}
 
 	r.pc.Move(fyne.NewPos(m.pcX, m.pcY))
@@ -773,18 +773,18 @@ func shortText(s string, max int) string {
 func (t *topoWidget) buildPC(s vm.State) *fyne.Container {
 	img := canvas.NewImageFromResource(PCResource)
 	img.FillMode = canvas.ImageFillContain
-	img.SetMinSize(fyne.NewSize(52, 52))
-	title := text("Este equipo", colText, 16, true)
+	img.SetMinSize(fyne.NewSize(40, 40))
+	title := text("Este equipo", colText, 13, true)
 	n := len(s.Apps)
-	sub := text(plural(n, "app en vpnway", "apps en vpnway"), colMuted, 11, false)
-	body := container.New(columnLayout{gap: 4, center: true},
+	sub := text(plural(n, "app", "apps"), colMuted, 10, false)
+	body := container.New(columnLayout{gap: 2, center: true},
 		container.NewCenter(img),
 		container.NewCenter(title),
 		container.NewCenter(sub),
 	)
 	return container.NewStack(
-		nodeRect(mixColor(colSurface, colAccent2, 0.08), withAlpha(colAccent2, 0x77), 18),
-		container.New(layout.NewCustomPaddedLayout(12, 12, 12, 12), container.NewCenter(body)),
+		nodeRect(mixColor(colSurface, colAccent2, 0.08), withAlpha(colAccent2, 0x77), 12),
+		container.New(layout.NewCustomPaddedLayout(8, 8, 8, 8), container.NewCenter(body)),
 	)
 }
 
@@ -792,15 +792,15 @@ func (t *topoWidget) buildPC(s vm.State) *fyne.Container {
 func (t *topoWidget) buildExit(title, sub, detail string, icon fyne.Resource, tone color.NRGBA, onTap func()) fyne.CanvasObject {
 	img := canvas.NewImageFromResource(icon)
 	img.FillMode = canvas.ImageFillContain
-	img.SetMinSize(fyne.NewSize(40, 40))
-	body := container.New(columnLayout{gap: 2, center: true},
-		text(title, colText, 16, true),
-		text(sub, tone, 12, true),
-		text(detail, colMuted, 11, false),
+	img.SetMinSize(fyne.NewSize(32, 32))
+	body := container.New(columnLayout{gap: 1, center: true},
+		text(title, colText, 14, true),
+		text(sub, tone, 11, true),
+		text(detail, colMuted, 10, false),
 	)
 	content := container.NewStack(
-		nodeRect(mixColor(colSurface, tone, 0.12), withAlpha(tone, 0x99), 16),
-		container.New(layout.NewCustomPaddedLayout(12, 12, 12, 12),
+		nodeRect(mixColor(colSurface, tone, 0.12), withAlpha(tone, 0x99), 12),
+		container.New(layout.NewCustomPaddedLayout(8, 8, 8, 8),
 			container.NewBorder(nil, nil, container.NewCenter(img), nil, body)),
 	)
 	return newTapCard(content, onTap)
@@ -812,17 +812,17 @@ func (t *topoWidget) buildRow(a vm.AppView, s vm.State, tone color.NRGBA) *appRo
 	if a.IconPath != "" {
 		img := canvas.NewImageFromFile(a.IconPath)
 		img.FillMode = canvas.ImageFillContain
-		img.SetMinSize(fyne.NewSize(38, 38))
+		img.SetMinSize(fyne.NewSize(32, 32))
 		icon = img
 	} else {
 		img := canvas.NewImageFromResource(AppGlyphResource)
 		img.FillMode = canvas.ImageFillContain
-		img.SetMinSize(fyne.NewSize(38, 38))
+		img.SetMinSize(fyne.NewSize(32, 32))
 		icon = img
 	}
 	name := widget.NewLabelWithStyle(a.App.Name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	name.Truncation = fyne.TextTruncateEllipsis
-	state := text("Cerrada", colMuted, 11, false)
+	state := text("Cerrada", colMuted, 10, false)
 	switch {
 	case a.Running > 0:
 		state.Text, state.Color = "● Activa · "+plural(a.Running, "proceso", "procesos"), tone
@@ -860,12 +860,12 @@ func (t *topoWidget) buildRow(a vm.AppView, s vm.State, tone color.NRGBA) *appRo
 	if a.Running > 0 {
 		stroke = withAlpha(tone, 0x99)
 	}
-	bg := nodeRect(fill, stroke, 12)
+	bg := nodeRect(fill, stroke, 10)
 	content := container.NewStack(
 		bg,
-		container.New(layout.NewCustomPaddedLayout(6, 6, 12, 12),
+		container.New(layout.NewCustomPaddedLayout(4, 4, 10, 10),
 			container.NewBorder(nil, nil,
-				container.NewGridWrap(fyne.NewSize(44, 44), container.NewCenter(icon)),
+				container.NewGridWrap(fyne.NewSize(36, 36), container.NewCenter(icon)),
 				container.NewHBox(actions...),
 				info)),
 	)
@@ -887,23 +887,20 @@ func (t *topoWidget) buildRow(a vm.AppView, s vm.State, tone color.NRGBA) *appRo
 }
 
 // buildEmptyRow invita a añadir la primera app.
-func (t *topoWidget) buildEmptyRow(tone color.NRGBA, direct bool) *appRow {
-	plus := text("＋", tone, 30, false)
-	plusBox := container.NewGridWrap(fyne.NewSize(44, 44), container.NewCenter(plus))
+func (t *topoWidget) buildEmptyRow(tone color.NRGBA) *appRow {
+	plus := text("＋", tone, 24, false)
+	plusBox := container.NewGridWrap(fyne.NewSize(36, 36), container.NewCenter(plus))
 	title := widget.NewLabelWithStyle("Añade tu primera app", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	subText := "Pulsa aquí y elige qué app sale por la VPN"
-	if direct {
-		subText = "Pulsa aquí y elige qué app sale sin VPN"
-	}
-	sub := text(subText, colMuted, 11, false)
-	info := container.New(columnLayout{gap: 2, center: true}, title, sub)
+	subText := "Pulsa para elegirla"
+	sub := text(subText, colMuted, 10, false)
+	info := container.New(columnLayout{gap: 1, center: true}, title, sub)
 	fill := mixColor(colSurface, tone, 0.04)
 	stroke := withAlpha(tone, 0x66)
-	bg := nodeRect(fill, stroke, 12)
+	bg := nodeRect(fill, stroke, 10)
 	bg.StrokeWidth = 2
 	content := container.NewStack(
 		bg,
-		container.New(layout.NewCustomPaddedLayout(6, 6, 12, 12),
+		container.New(layout.NewCustomPaddedLayout(4, 4, 10, 10),
 			container.NewBorder(nil, nil, plusBox, nil, info)),
 	)
 	row := &appRow{
@@ -927,12 +924,12 @@ func (t *topoWidget) buildEmptyRow(tone color.NRGBA, direct bool) *appRow {
 func (t *topoWidget) buildRestRow(band int, tone color.NRGBA) *appRow {
 	img := canvas.NewImageFromResource(PCResource)
 	img.FillMode = canvas.ImageFillContain
-	img.SetMinSize(fyne.NewSize(32, 32))
-	iconBox := container.NewGridWrap(fyne.NewSize(40, 40), container.NewCenter(img))
+	img.SetMinSize(fyne.NewSize(26, 26))
+	iconBox := container.NewGridWrap(fyne.NewSize(32, 32), container.NewCenter(img))
 
 	title := widget.NewLabelWithStyle("Resto del equipo", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	sub := text("Navegación, sistema y apps fuera de vpnway", colMuted, 11, false)
-	info := container.New(columnLayout{gap: 2, center: true}, title, sub)
+	sub := text("Navegación y sistema", colMuted, 10, false)
+	info := container.New(columnLayout{gap: 1, center: true}, title, sub)
 
 	label := "sin VPN"
 	if band == 0 {
@@ -940,10 +937,10 @@ func (t *topoWidget) buildRestRow(band int, tone color.NRGBA) *appRow {
 	}
 	tag := container.NewCenter(pill(label, tone))
 
-	bg := nodeRect(mixColor(colSurface, tone, 0.02), withAlpha(tone, 0x33), 12)
+	bg := nodeRect(mixColor(colSurface, tone, 0.02), withAlpha(tone, 0x33), 10)
 	content := container.NewStack(
 		bg,
-		container.New(layout.NewCustomPaddedLayout(6, 6, 12, 12),
+		container.New(layout.NewCustomPaddedLayout(4, 4, 10, 10),
 			container.NewBorder(nil, nil, iconBox, tag, info)),
 	)
 	row := &appRow{

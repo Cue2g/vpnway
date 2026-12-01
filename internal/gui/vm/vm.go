@@ -60,17 +60,29 @@ type VM struct {
 // Headline devuelve título, subtítulo y tono para un estado.
 func Headline(alive bool, st status.Status) (string, string, Tone) {
 	if !alive {
-		return "SERVICIO APAGADO", "Arráncalo con: sudo systemctl enable --now vpnway", ToneOff
+		return "SERVICIO APAGADO", "Pulsa «Encender» para arrancarlo", ToneOff
 	}
 	switch st.Route() {
 	case status.RouteVPN:
-		return "APPS PROTEGIDAS", st.Describe(), ToneGood
+		name := st.Info.VPNName
+		if name == "" {
+			name = "VPN conectada"
+		}
+		sub := "VPN «" + name + "»"
+		if st.Info.VPNDev != "" {
+			sub += " · " + st.Info.VPNDev
+		}
+		return "APPS PROTEGIDAS", sub, ToneGood
 	case status.RouteDirect:
-		return "APPS EN DIRECTO", st.Describe(), ToneDirect
+		sub := "Salida directa"
+		if st.Info.LANDev != "" {
+			sub += " · " + st.Info.LANDev
+		}
+		return "APPS EN DIRECTO", sub, ToneDirect
 	case status.RouteBlocked:
-		return "APPS BLOQUEADAS", st.Describe(), ToneDanger
+		return "APPS BLOQUEADAS", "Sin salida para las apps elegidas", ToneDanger
 	case status.RouteDefault:
-		return "SIN PROTECCIÓN", st.Describe(), ToneWarning
+		return "SIN PROTECCIÓN", "Usando la otra conexión", ToneWarning
 	}
 	return "ERROR", st.Describe(), ToneDanger
 }
@@ -86,9 +98,9 @@ func BadgeFor(m config.Mode) string {
 // SectionTitle es el título de la lista de apps según el modo.
 func SectionTitle(m config.Mode) string {
 	if m == config.ModeDirectExcept {
-		return "Apps que salen sin VPN"
+		return "Apps sin VPN"
 	}
-	return "Apps que salen por la VPN"
+	return "Apps por VPN"
 }
 
 // State lee todo el estado (hace E/S: llamar fuera del hilo de la UI).

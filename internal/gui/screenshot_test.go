@@ -27,7 +27,7 @@ func TestScreenshots(t *testing.T) {
 	w := test.NewWindow(nil)
 	u := newUI(v, w)
 	w.SetContent(u.Build())
-	w.Resize(fyne.NewSize(1040, 1000))
+	w.Resize(fyne.NewSize(800, 720))
 	shot := func(name string) {
 		w.Canvas().Refresh(w.Content())
 		f, _ := os.Create(filepath.Join(dir, name+".png"))
@@ -57,6 +57,6 @@ func TestScreenshots(t *testing.T) {
 	u.Apply(v.State())
 	shot("blocked")
 	w.SetContent(u.AddDialogContent(nil))
-	w.Resize(fyne.NewSize(560, 520))
+	w.Resize(fyne.NewSize(500, 440))
 	shot("add")
 }
