@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,8 @@ type fx struct {
 	capture  string
 	capErr   error
 	ipErr    error
+	kills    []int
+	killErr  error
 }
 
 func newFx(t *testing.T) *fx {
@@ -68,6 +71,7 @@ func newFx(t *testing.T) *fx {
 		PublicIP:  func() (string, error) { return "1.1.1.1", f.ipErr },
 		NSInode:   func() (uint64, error) { return 111, nil },
 		Procs:     func() ([]nsproc.Proc, error) { return f.procs, nil },
+		Kill:      func(pid int) error { f.kills = append(f.kills, pid); return f.killErr },
 		Daemon:    func(context.Context) error { return nil },
 	}
 	f.v = &VM{E: e}
@@ -175,6 +179,39 @@ func TestStateWithAppsAndProcesses(t *testing.T) {
 	// Ya no se ofrece como instalable.
 	if len(f.v.Installed("brave")) != 0 {
 		t.Fatal("already added")
+	}
+}
+
+func TestOutsidePIDsAndClose(t *testing.T) {
+	f := newFx(t)
+	brave := f.v.Installed("brave")
+	if len(brave) != 1 {
+		t.Fatal(brave)
+	}
+	if _, err := f.v.Add(brave[0]); err != nil {
+		t.Fatal(err)
+	}
+	f.procs = []nsproc.Proc{
+		{PID: 10, Exe: "/opt/brave.com/brave/brave", NetNS: 111},
+		{PID: 11, Exe: "/opt/brave.com/brave/brave", NetNS: 222},
+		{PID: 12, Exe: "/usr/bin/spotify", NetNS: 222},
+		{PID: 13, Exe: "/usr/bin/bash", Cmdline: []string{"/bin/bash", "/usr/bin/brave-browser-stable"}, NetNS: 222},
+	}
+	pids, err := f.v.OutsidePIDs("brave-browser")
+	if err != nil || !slices.Equal(pids, []int{11, 13}) {
+		t.Fatalf("%v %v", pids, err)
+	}
+	n, err := f.v.CloseOutside("brave-browser")
+	if err != nil || n != 2 || !slices.Equal(f.kills, []int{11, 13}) {
+		t.Fatalf("n=%d err=%v kills=%v", n, err, f.kills)
+	}
+	if _, err := f.v.CloseOutside("no-existe"); err == nil {
+		t.Fatal("missing app")
+	}
+	f.killErr = errors.New("sin permiso")
+	f.kills = nil
+	if n, err := f.v.CloseOutside("brave-browser"); n != 0 || err == nil {
+		t.Fatalf("kill error: %d %v", n, err)
 	}
 }
 

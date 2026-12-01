@@ -38,6 +38,7 @@ const (
 type topoCallbacks struct {
 	launch  func(string)
 	remove  func(config.App)
+	close   func(vm.AppView)
 	add     func()
 	vpnInfo func()
 	netInfo func()
@@ -836,12 +837,23 @@ func (t *topoWidget) buildRow(a vm.AppView, s vm.State, tone color.NRGBA) *appRo
 		}
 	})
 	open.Importance = widget.MediumImportance
+	actions := []fyne.CanvasObject{open}
+	if vm.NeedsCloseWarning(a) {
+		closeBtn := widget.NewButtonWithIcon("Cerrar", theme.MediaStopIcon(), func() {
+			if t.cb.close != nil {
+				t.cb.close(a)
+			}
+		})
+		closeBtn.Importance = widget.WarningImportance
+		actions = append(actions, closeBtn)
+	}
 	del := widget.NewButtonWithIcon("", theme.DeleteIcon(), func() {
 		if t.cb.remove != nil {
 			t.cb.remove(a.App)
 		}
 	})
 	del.Importance = widget.LowImportance
+	actions = append(actions, del)
 
 	fill := mixColor(colSurface, tone, 0.05)
 	stroke := colBorder
@@ -854,7 +866,7 @@ func (t *topoWidget) buildRow(a vm.AppView, s vm.State, tone color.NRGBA) *appRo
 		container.New(layout.NewCustomPaddedLayout(6, 6, 12, 12),
 			container.NewBorder(nil, nil,
 				container.NewGridWrap(fyne.NewSize(44, 44), container.NewCenter(icon)),
-				container.NewHBox(open, del),
+				container.NewHBox(actions...),
 				info)),
 	)
 	row := &appRow{

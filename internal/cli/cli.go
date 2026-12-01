@@ -57,6 +57,8 @@ type Env struct {
 	PublicIP func() (string, error)
 	NSInode  func() (uint64, error)
 	Procs    func() ([]nsproc.Proc, error)
+	// Kill envía SIGTERM a un proceso del usuario.
+	Kill func(pid int) error
 
 	Daemon   func(ctx context.Context) error
 	Teardown func() error

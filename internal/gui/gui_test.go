@@ -62,6 +62,7 @@ func newVM(t *testing.T) *vm.VM {
 		Procs: func() ([]nsproc.Proc, error) {
 			return []nsproc.Proc{{PID: 9, Exe: "/usr/bin/brave-browser", NetNS: 1}}, nil
 		},
+		Kill: func(int) error { return nil },
 	}
 	return &vm.VM{E: e}
 }
@@ -325,11 +326,11 @@ func TestAppRowVariants(t *testing.T) {
 	topo := newTopology(topoCallbacks{})
 	s := vm.State{Mode: config.ModeVPNOnly, Badge: "VPN"}
 	warn := topo.buildRow(vm.AppView{App: config.App{ID: "s", Name: "Spotify", Exec: "spotify"}, Outside: 2}, s, colGood)
-	if !strings.Contains(allText(warn), "Abierta fuera") {
+	if !strings.Contains(allText(warn), "Abierta fuera") || !strings.Contains(allText(warn), "Cerrar") {
 		t.Fatal("warning row")
 	}
 	closed := topo.buildRow(vm.AppView{App: config.App{ID: "x", Name: "X", Exec: "x"}}, s, colGood)
-	if !strings.Contains(allText(closed), "Cerrada") {
+	if !strings.Contains(allText(closed), "Cerrada") || strings.Contains(allText(closed), "Cerrar") {
 		t.Fatal("closed row")
 	}
 	active := topo.buildRow(vm.AppView{App: config.App{ID: "b", Name: "Brave", Exec: "brave"}, Running: 2}, s, colGood)
@@ -632,6 +633,46 @@ func TestInteractiveFlows(t *testing.T) {
 	u.StartTicker(stop)
 	close(stop)
 	u.Refresh()
+}
+
+func TestConfirmCloseOutsideApp(t *testing.T) {
+	test.NewTempApp(t)
+	v := newVM(t)
+	for _, e := range v.Installed("brave") {
+		if _, err := v.Add(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apps, _ := config.LoadApps(v.E.AppsPath)
+	if len(apps.Apps) != 1 {
+		t.Fatal(apps)
+	}
+	app := apps.Apps[0]
+	v.E.Procs = func() ([]nsproc.Proc, error) {
+		return []nsproc.Proc{
+			{PID: 9, Exe: "/usr/bin/brave-browser", NetNS: 1},
+			{PID: 21, Exe: "/usr/bin/brave-browser", NetNS: 2},
+			{PID: 22, Exe: "/usr/bin/brave-browser", NetNS: 2},
+		}, nil
+	}
+	var killed []int
+	v.E.Kill = func(pid int) error { killed = append(killed, pid); return nil }
+	w := test.NewWindow(nil)
+	u := newUI(v, w)
+	w.SetContent(u.Build())
+	u.Apply(v.State())
+
+	answer := false
+	u.Confirm = func(_, _ string, cb func(bool)) { cb(answer) }
+	u.confirmClose(vm.AppView{App: app, Outside: 2})
+	if len(killed) != 0 {
+		t.Fatal("cancelled close must not kill")
+	}
+	answer = true
+	u.confirmClose(vm.AppView{App: app, Outside: 2})
+	if len(killed) != 2 || killed[0] != 21 || killed[1] != 22 {
+		t.Fatal(killed)
+	}
 }
 
 func TestDefaultDialogsDoNotPanic(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"syscall"
 
 	"vpnway/internal/cli"
 	"vpnway/internal/config"
@@ -295,6 +296,75 @@ func NeedsCloseWarning(a AppView) bool {
 	}
 	argv, _ := desktop.SplitExec(a.App.Exec)
 	return len(argv) == 0 || !a.App.Isolate || launcher.Kind(argv[0]) == launcher.NotBrowser
+}
+
+// OutsidePIDs devuelve los procesos de una app guardada que están abiertos
+// fuera del namespace de vpnway.
+func (v *VM) OutsidePIDs(id string) ([]int, error) {
+	apps, err := config.LoadApps(v.E.AppsPath)
+	if err != nil {
+		return nil, err
+	}
+	app, ok := apps.Find(id)
+	if !ok {
+		return nil, fmt.Errorf("no existe la app %q", id)
+	}
+	if v.E.NSInode == nil || v.E.Procs == nil {
+		return nil, errors.New("no se pueden listar los procesos")
+	}
+	ino, err := v.E.NSInode()
+	if err != nil {
+		return nil, err
+	}
+	procs, err := v.E.Procs()
+	if err != nil {
+		return nil, err
+	}
+	argv, err := desktop.SplitExec(app.Exec)
+	if err != nil {
+		return nil, err
+	}
+	bases := programBases(argv)
+	if len(bases) == 0 {
+		return nil, nil
+	}
+	seen := map[int]bool{}
+	var pids []int
+	for _, p := range procs {
+		if p.NetNS == ino || seen[p.PID] {
+			continue
+		}
+		if bases[p.Base()] || cmdlineMatches(p, bases) {
+			seen[p.PID] = true
+			pids = append(pids, p.PID)
+		}
+	}
+	return pids, nil
+}
+
+// CloseOutside cierra (SIGTERM) los procesos de la app que están abiertos
+// fuera de vpnway. Devuelve cuántos procesos se cerraron.
+func (v *VM) CloseOutside(id string) (int, error) {
+	pids, err := v.OutsidePIDs(id)
+	if err != nil {
+		return 0, err
+	}
+	kill := v.E.Kill
+	if kill == nil {
+		kill = func(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }
+	}
+	closed := 0
+	var firstErr error
+	for _, pid := range pids {
+		if err := kill(pid); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		closed++
+	}
+	return closed, firstErr
 }
 
 func (v *VM) elevate(args ...string) error {

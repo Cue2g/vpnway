@@ -345,6 +345,7 @@ func (u *UI) buildApps() fyne.CanvasObject {
 	u.topo = newTopology(topoCallbacks{
 		launch:  u.launch,
 		remove:  u.confirmRemove,
+		close:   u.confirmClose,
 		add:     u.showAddDialog,
 		vpnInfo: func() { u.showExitInfo(true) },
 		netInfo: func() { u.showExitInfo(false) },
@@ -643,6 +644,28 @@ func (u *UI) showExitInfo(vpn bool) {
 		}
 	}
 	dialog.ShowInformation(title, body, u.Win)
+}
+
+// confirmClose cierra las instancias de la app que están abiertas fuera de
+// vpnway y bloquean la aplicación del aislamiento.
+func (u *UI) confirmClose(a vm.AppView) {
+	u.confirm("Cerrar app", fmt.Sprintf("«%s» está abierta fuera de vpnway. ¿Cerrar sus %s para poder aplicarlo?",
+		a.App.Name, plural(a.Outside, "proceso", "procesos")), func(ok bool) {
+		if !ok {
+			return
+		}
+		u.async(func() {
+			n, err := u.VM.CloseOutside(a.App.ID)
+			fyne.Do(func() {
+				if err == nil && n > 0 && u.footer != nil {
+					u.footer.Text = fmt.Sprintf("Cerrando %s de «%s»…", plural(n, "proceso", "procesos"), a.App.Name)
+					u.footer.Refresh()
+				}
+				u.showErr(err)
+				u.Refresh()
+			})
+		})
+	})
 }
 
 func (u *UI) confirmRemove(a config.App) {

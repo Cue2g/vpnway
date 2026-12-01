@@ -111,6 +111,7 @@ func NewEnv(version string, stdout, stderr io.Writer) *cli.Env {
 		PublicIP: func() (string, error) { return status.PublicIP(nil, status.IPServices) },
 		NSInode:  func() (uint64, error) { return nsenter.Inode(nsm.Path()) },
 		Procs:    func() ([]nsproc.Proc, error) { return nsproc.Scan("/proc") },
+		Kill:     func(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) },
 		Daemon:   func(ctx context.Context) error { return RunDaemon(ctx, version) },
 		Teardown: func() error { return NewDaemon(version, execx.OS{}).Shutdown(true) },
 	}
