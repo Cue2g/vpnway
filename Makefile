@@ -58,7 +58,7 @@ icon:
 # ---------- paquete ----------
 deb: build
 	rm -rf $(PKGDIR)
-	mkdir -p $(PKGDIR)/DEBIAN $(PKGDIR)/usr/bin $(PKGDIR)/usr/libexec/vpnway
+	mkdir -p $(PKGDIR)/DEBIAN $(PKGDIR)/usr/bin $(PKGDIR)/usr/libexec/vpnway $(PKGDIR)/usr/share/doc/vpnway
 	cp -a packaging/root/. $(PKGDIR)/
 	install -m 0755 bin/vpnway $(PKGDIR)/usr/bin/vpnway
 	install -m 0755 bin/vpnway-exec $(PKGDIR)/usr/libexec/vpnway/vpnway-exec
