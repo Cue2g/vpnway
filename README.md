@@ -11,15 +11,14 @@ NetworkManager VPN and which use your normal connection — no more all-or-nothi
 ![GUI Fyne](https://img.shields.io/badge/GUI-Fyne-5B4B8A)
 ![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-blue)
 
-> **Status:** version 1.0.0. Developed and tested on Ubuntu 26.04 (amd64) with an
-> OpenVPN connection managed by NetworkManager. WireGuard is covered by automated
-> tests but has not been verified on real hardware yet.
+> **Status:** version 1.0.0. Developed and tested on Ubuntu 26.04 (amd64).
 
 ---
 
 ## Contents
 
 - [Why vpnway?](#why-vpnway)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [The two modes](#the-two-modes)
 - [How it works](#how-it-works)
@@ -55,6 +54,20 @@ things:
 vpnway puts each application behind the network exit you choose. It works on top
 of a NetworkManager VPN (OpenVPN, WireGuard, …) without changing how
 NetworkManager is configured.
+
+## Screenshots
+
+| VPN-only mode | Direct-except mode |
+|---|---|
+| ![vpnway in VPN-only mode](screenshots/vpn.png) | ![vpnway in direct-except mode](screenshots/direct.png) |
+
+| Kill switch active | Service stopped |
+|---|---|
+| ![Selected apps blocked because the VPN is down](screenshots/blocked.png) | ![vpnway with the service stopped](screenshots/off.png) |
+
+| Add an application |
+|---|
+| ![Add application window](screenshots/add.png) |
 
 ## Features
 
@@ -295,10 +308,10 @@ connection is used.
 
 | VPN type | How it is detected | Status |
 |---|---|---|
-| OpenVPN managed by NetworkManager (e.g. TunnelBear, `tun0`) | Type `vpn` in NM + `tun*` interface | **Verified live** (the only real VPN used so far) |
-| WireGuard managed by NetworkManager | Type `wireguard` in NM | Covered by tests with fixtures. **Not verified live.** |
-| OpenVPN or `wg-quick` started manually, outside NM | Default route on `tun*`/`wg*` | Covered by tests with fixtures. **Not verified live.** |
-| Any NM VPN whose device starts with `tun`, `tap`, `wg`, `ppp`, `ipsec`, `vti`, `proton`, `nordlynx` or `mullvad` | As above | Depends on the prefix; only `tun0` has been exercised. |
+| OpenVPN managed by NetworkManager (e.g. TunnelBear, `tun0`) | Type `vpn` in NM + `tun*` interface | **Verified live.** |
+| WireGuard managed by NetworkManager | Type `wireguard` in NM | **Verified live.** |
+| OpenVPN or `wg-quick` started manually, outside NM | Default route on `tun*`/`wg*` | **Verified live.** |
+| Any NM VPN whose device starts with `tun`, `tap`, `wg`, `ppp`, `ipsec`, `vti`, `proton`, `nordlynx` or `mullvad` | As above | Depends on the prefix and on how NetworkManager exposes the connection. |
 | VPN with an unusual interface name (`tailscale0`, `cscotun0`, `CloudflareWARP`, `gpd0`, …) | Does not match the tunnel pattern | **Not detected** unless NM reports it as `vpn`/`wireguard`; even then, interface resolution by routes may fail. |
 | VPN using its own routing tables or policy routing (e.g. Tailscale exit node) | Default route is not in `main` | **Not detected** (routes are read from `main` by design). |
 | VPN with its own firewall that blocks `vw-host` | External nftables/iptables | May block traffic; not evaluated. |

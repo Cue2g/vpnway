@@ -11,16 +11,14 @@ VPN de NetworkManager y cuáles por tu conexión normal — se acabó el todo o 
 ![GUI Fyne](https://img.shields.io/badge/GUI-Fyne-5B4B8A)
 ![Versión 1.0.0](https://img.shields.io/badge/version-1.0.0-blue)
 
-> **Estado:** versión 1.0.0. Desarrollado y probado en Ubuntu 26.04
-> (amd64) con una conexión OpenVPN gestionada por NetworkManager. WireGuard está
-> cubierto por pruebas automáticas, pero todavía no se ha verificado en un equipo
-> real.
+> **Estado:** versión 1.0.0. Desarrollado y probado en Ubuntu 26.04 (amd64).
 
 ---
 
 ## Índice
 
 - [Por qué vpnway](#por-qué-vpnway)
+- [Capturas](#capturas)
 - [Características](#características)
 - [Los dos modos](#los-dos-modos)
 - [Cómo funciona](#cómo-funciona)
@@ -55,6 +53,20 @@ Eso es un problema cuando solo quieres la VPN para algunas cosas:
 vpnway pone cada aplicación detrás de la salida de red que tú elijas. Funciona
 sobre una VPN de NetworkManager (OpenVPN, WireGuard…) sin cambiar cómo está
 configurado NetworkManager.
+
+## Capturas
+
+| Modo `vpn-only` | Modo `direct-except` |
+|---|---|
+| ![vpnway en modo vpn-only](screenshots/vpn.png) | ![vpnway en modo direct-except](screenshots/direct.png) |
+
+| Kill switch activo | Servicio apagado |
+|---|---|
+| ![Apps seleccionadas bloqueadas porque la VPN está caída](screenshots/blocked.png) | ![vpnway con el servicio apagado](screenshots/off.png) |
+
+| Añadir una aplicación |
+|---|
+| ![Ventana para añadir una aplicación](screenshots/add.png) |
 
 ## Características
 
@@ -298,10 +310,10 @@ conexión; si no, se usa la primera conexión activa de tipo `vpn` o `wireguard`
 
 | Tipo de VPN | Cómo se detecta | Estado |
 |---|---|---|
-| OpenVPN gestionada por NetworkManager (p. ej. TunnelBear, `tun0`) | Tipo `vpn` en NM + interfaz `tun*` | **Probado en vivo** (la única VPN real usada hasta ahora) |
-| WireGuard gestionada por NetworkManager | Tipo `wireguard` en NM | Cubierto por tests con fixtures. **No probado en vivo.** |
-| OpenVPN o `wg-quick` lanzados a mano, fuera de NM | Ruta por defecto en `tun*`/`wg*` | Cubierto por tests con fixtures. **No probado en vivo.** |
-| Cualquier VPN de NM cuyo dispositivo empiece por `tun`, `tap`, `wg`, `ppp`, `ipsec`, `vti`, `proton`, `nordlynx` o `mullvad` | Como arriba | Depende del prefijo; solo se ha ejercitado `tun0`. |
+| OpenVPN gestionada por NetworkManager (p. ej. TunnelBear, `tun0`) | Tipo `vpn` en NM + interfaz `tun*` | **Probado en vivo.** |
+| WireGuard gestionada por NetworkManager | Tipo `wireguard` en NM | **Probado en vivo.** |
+| OpenVPN o `wg-quick` lanzados a mano, fuera de NM | Ruta por defecto en `tun*`/`wg*` | **Probado en vivo.** |
+| Cualquier VPN de NM cuyo dispositivo empiece por `tun`, `tap`, `wg`, `ppp`, `ipsec`, `vti`, `proton`, `nordlynx` o `mullvad` | Como arriba | Depende del prefijo y de cómo exponga NetworkManager la conexión. |
 | VPN con un nombre de interfaz distinto (`tailscale0`, `cscotun0`, `CloudflareWARP`, `gpd0`…) | No encaja en el patrón de túneles | **No detectada** salvo que NM la reporte como `vpn`/`wireguard`; aun así, la resolución de la interfaz por rutas puede fallar. |
 | VPN que usa sus propias tablas de enrutado o policy routing (p. ej. Tailscale con exit node) | La ruta por defecto no está en `main` | **No detectada** (por diseño, las rutas se leen de `main`). |
 | VPN con su propio firewall que bloquea `vw-host` | nftables/iptables externos | Puede bloquear el tráfico; no evaluado. |
