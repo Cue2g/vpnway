@@ -5,6 +5,7 @@ package vm
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
@@ -146,14 +147,16 @@ func (v *VM) State() State {
 		argv, _ := desktop.SplitExec(app.Exec)
 		bases := programBases(argv)
 		for _, p := range inside {
-			if bases[p.Base()] || cmdlineMatches(p, bases) {
+			if procMatches(p, bases) {
 				av.Running++
 				counted[p.PID] = true
 			}
 		}
-		if len(argv) > 0 && ino != 0 {
-			for b := range bases {
-				av.Outside += len(nsproc.OutsideByBase(procs, ino, b))
+		if len(bases) > 0 && ino != 0 {
+			for _, p := range procs {
+				if p.NetNS != ino && procMatches(p, bases) {
+					av.Outside++
+				}
 			}
 		}
 		s.Apps = append(s.Apps, av)
@@ -201,10 +204,37 @@ var aliases = map[string][]string{
 	"code":                 {"code"},
 	"spotify":              {"spotify"},
 	"discord":              {"Discord"},
+	// Lanzadores que son scripts que hacen «exec python3 -m <módulo>»: el
+	// proceso real se llama python3 y se reconoce por el módulo.
+	"faugus-launcher": {"faugus"},
 }
 
-// cmdlineMatches reconoce scripts lanzadores (p. ej. "/bin/bash /usr/bin/brave-browser-stable").
+// interpreters son los ejecutables que pueden correr una app como módulo (-m).
+var interpreters = []string{"python", "python3"}
+
+func isInterpreter(base string) bool {
+	for _, i := range interpreters {
+		if base == i || strings.HasPrefix(base, i+".") {
+			return true
+		}
+	}
+	return false
+}
+
+// procMatches indica si un proceso pertenece a la app identificada por bases.
+func procMatches(p nsproc.Proc, bases map[string]bool) bool {
+	return bases[p.Base()] || cmdlineMatches(p, bases)
+}
+
+// cmdlineMatches reconoce scripts lanzadores (p. ej. "/bin/bash /usr/bin/brave-browser-stable")
+// y apps Python lanzadas como módulo (p. ej. "/usr/bin/python3 -m faugus.tray_only").
 func cmdlineMatches(p nsproc.Proc, bases map[string]bool) bool {
+	if len(p.Cmdline) >= 3 && p.Cmdline[1] == "-m" && isInterpreter(filepath.Base(p.Cmdline[0])) {
+		mod, _, _ := strings.Cut(p.Cmdline[2], ".")
+		if bases[mod] {
+			return true
+		}
+	}
 	for i, c := range p.Cmdline {
 		if i > 1 {
 			break
@@ -346,7 +376,7 @@ func (v *VM) OutsidePIDs(id string) ([]int, error) {
 		if p.NetNS == ino || seen[p.PID] {
 			continue
 		}
-		if bases[p.Base()] || cmdlineMatches(p, bases) {
+		if procMatches(p, bases) {
 			seen[p.PID] = true
 			pids = append(pids, p.PID)
 		}

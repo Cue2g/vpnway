@@ -366,3 +366,19 @@ func TestProgramBases(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+func TestFaugusPythonModule(t *testing.T) {
+	m := programBases([]string{"faugus-launcher"})
+	tray := nsproc.Proc{PID: 10, Comm: "python3", Exe: "/usr/bin/python3.13",
+		Cmdline: []string{"/usr/bin/python3", "-m", "faugus.tray_only"}}
+	ui := nsproc.Proc{PID: 11, Exe: "/usr/bin/python3.13",
+		Cmdline: []string{"/usr/bin/python3", "-m", "faugus.launcher", "--ui-child"}}
+	other := nsproc.Proc{PID: 12, Exe: "/usr/bin/python3.13",
+		Cmdline: []string{"/usr/bin/python3", "-m", "http.server"}}
+	if !procMatches(tray, m) || !procMatches(ui, m) {
+		t.Fatal("faugus no reconocido", m)
+	}
+	if procMatches(other, m) {
+		t.Fatal("otro módulo de python reconocido como faugus")
+	}
+}
