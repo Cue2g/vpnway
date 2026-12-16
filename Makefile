@@ -1,4 +1,4 @@
-VERSION ?= 1.1.1
+VERSION ?= 1.2.0
 ARCH    ?= $(shell dpkg --print-architecture 2>/dev/null || echo amd64)
 BUILD   := build
 PKGDIR  := $(BUILD)/vpnway_$(VERSION)_$(ARCH)
