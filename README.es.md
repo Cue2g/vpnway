@@ -486,6 +486,13 @@ con las pruebas de integración.
 | `doctor` avisa de que falta el helper | Reinstala el paquete: falta `/usr/libexec/vpnway/vpnway-exec`. |
 | Diagnóstico general | `vpnway doctor` |
 
+## Al cerrar la ventana
+
+Si hay algo corriendo dentro de vpnway al cerrar la ventana, se muestra la lista
+de programas y se pide confirmación. Si aceptas, los cierra todos (SIGTERM y, a
+los 5 segundos, SIGKILL) y sale; si cancelas, no cambia nada. Incluye lo lanzado
+con `vpnway run`. El servicio del sistema sigue en marcha.
+
 ## Limitaciones
 
 - **Detección de VPN**: solo ve VPN de NetworkManager, o interfaces de túnel con

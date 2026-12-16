@@ -5,10 +5,12 @@ package vm
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"vpnway/internal/cli"
 	"vpnway/internal/config"
@@ -407,6 +409,86 @@ func (v *VM) CloseOutside(id string) (int, error) {
 		closed++
 	}
 	return closed, firstErr
+}
+
+// Tiempos del cierre de lo que corre dentro de vpnway (variables para tests).
+var (
+	closeGrace = 5 * time.Second        // margen para terminar tras SIGTERM
+	closeForce = 2 * time.Second        // margen para desaparecer tras SIGKILL
+	closePoll  = 100 * time.Millisecond // cada cuánto se vuelve a mirar
+)
+
+// Inside lista los procesos que corren ahora mismo dentro del namespace de
+// vpnway, sin contar esta ventana. Sin namespace no hay nada que listar.
+func (v *VM) Inside() ([]nsproc.Proc, error) {
+	if v.E.NSInode == nil || v.E.Procs == nil {
+		return nil, nil
+	}
+	ino, err := v.E.NSInode()
+	if err != nil || ino == 0 {
+		return nil, nil
+	}
+	procs, err := v.E.Procs()
+	if err != nil {
+		return nil, err
+	}
+	var out []nsproc.Proc
+	for _, p := range nsproc.InNamespace(procs, ino) {
+		if p.PID != os.Getpid() {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+// ProcNames resume procesos por programa, en orden: "brave (12)", "curl (1)".
+func ProcNames(ps []nsproc.Proc) []string {
+	var names []string
+	for n, c := range nsproc.Group(ps) {
+		names = append(names, fmt.Sprintf("%s (%d)", n, c))
+	}
+	sort.Strings(names)
+	return names
+}
+
+// CloseInside cierra todo lo que corre dentro de vpnway: primero SIGTERM y, a
+// lo que siga vivo pasado el margen, SIGKILL. Espera a que termine (no llamar
+// en el hilo de la UI). Relee la lista en cada vuelta para alcanzar también a
+// los procesos nuevos y no señalar nunca un PID que ya no esté dentro.
+func (v *VM) CloseInside() error {
+	term, force := v.E.Kill, v.E.ForceKill
+	if term == nil {
+		term = func(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }
+	}
+	if force == nil {
+		force = func(pid int) error { return syscall.Kill(pid, syscall.SIGKILL) }
+	}
+	asked := map[int]bool{}
+	start := time.Now()
+	for {
+		ps, err := v.Inside()
+		if err != nil {
+			return err
+		}
+		if len(ps) == 0 {
+			return nil
+		}
+		elapsed := time.Since(start)
+		if elapsed >= closeGrace+closeForce {
+			return fmt.Errorf("siguen abiertos: %s", strings.Join(ProcNames(ps), ", "))
+		}
+		for _, p := range ps {
+			// Los errores se ignoran: si el proceso sigue ahí, lo dirá la
+			// siguiente lectura.
+			if elapsed >= closeGrace {
+				_ = force(p.PID)
+			} else if !asked[p.PID] {
+				asked[p.PID] = true
+				_ = term(p.PID)
+			}
+		}
+		time.Sleep(closePoll)
+	}
 }
 
 func (v *VM) elevate(args ...string) error {

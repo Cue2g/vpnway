@@ -681,3 +681,72 @@ func TestDefaultDialogsDoNotPanic(t *testing.T) {
 	u.confirm("t", "m", func(bool) {})
 	u.async(func() {})
 }
+
+func TestRequestClose(t *testing.T) {
+	setup := func(t *testing.T) (*UI, *map[int]bool, *int, *[]string) {
+		v := newVM(t)
+		alive := map[int]bool{9: true}
+		v.E.Procs = func() ([]nsproc.Proc, error) {
+			var ps []nsproc.Proc
+			for pid := range alive {
+				ps = append(ps, nsproc.Proc{PID: pid, Exe: "/usr/bin/brave", NetNS: 1})
+			}
+			return ps, nil
+		}
+		v.E.Kill = func(pid int) error { delete(alive, pid); return nil }
+		u, w := Setup(test.NewTempApp(t), v)
+		u.Go = runNow
+		closed := 0
+		w.SetOnClosed(func() { closed++ })
+		return u, &alive, &closed, &[]string{}
+	}
+
+	t.Run("sin procesos sale sin preguntar", func(t *testing.T) {
+		u, alive, closed, _ := setup(t)
+		delete(*alive, 9)
+		u.Confirm = func(string, string, func(bool)) { t.Fatal("no debe preguntar") }
+		u.RequestClose()
+		if *closed != 1 {
+			t.Fatal("no se cerró")
+		}
+	})
+	t.Run("cancelar no toca nada y permite reintentar", func(t *testing.T) {
+		u, alive, closed, msgs := setup(t)
+		u.Confirm = func(_, msg string, cb func(bool)) {
+			*msgs = append(*msgs, msg)
+			u.RequestClose() // segundo clic con el aviso abierto: se ignora
+			cb(false)
+		}
+		u.RequestClose()
+		if *closed != 0 || !(*alive)[9] || len(*msgs) != 1 || !strings.Contains((*msgs)[0], "brave (1)") {
+			t.Fatal(*closed, *alive, *msgs)
+		}
+		u.RequestClose()
+		if len(*msgs) != 2 {
+			t.Fatal("debe volver a avisar")
+		}
+	})
+	t.Run("aceptar cierra los procesos y luego sale", func(t *testing.T) {
+		u, alive, closed, _ := setup(t)
+		u.Confirm = func(_, _ string, cb func(bool)) { cb(true) }
+		u.RequestClose()
+		if len(*alive) != 0 || *closed != 1 {
+			t.Fatal(*alive, *closed)
+		}
+	})
+	t.Run("si falla pregunta si salir igualmente", func(t *testing.T) {
+		u, _, closed, _ := setup(t)
+		u.VM.E.Procs = func() ([]nsproc.Proc, error) { return nil, os.ErrPermission }
+		answer := false
+		u.Confirm = func(_, _ string, cb func(bool)) { cb(answer) }
+		u.RequestClose()
+		if *closed != 0 {
+			t.Fatal("cancelado")
+		}
+		answer = true
+		u.RequestClose()
+		if *closed != 1 {
+			t.Fatal("salir igualmente")
+		}
+	})
+}

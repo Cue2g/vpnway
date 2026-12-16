@@ -59,6 +59,8 @@ type Env struct {
 	Procs    func() ([]nsproc.Proc, error)
 	// Kill envía SIGTERM a un proceso del usuario.
 	Kill func(pid int) error
+	// ForceKill envía SIGKILL a un proceso del usuario que ignoró SIGTERM.
+	ForceKill func(pid int) error
 
 	Daemon   func(ctx context.Context) error
 	Teardown func() error

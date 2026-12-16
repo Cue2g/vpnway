@@ -382,3 +382,77 @@ func TestFaugusPythonModule(t *testing.T) {
 		t.Fatal("otro módulo de python reconocido como faugus")
 	}
 }
+
+func TestCloseInside(t *testing.T) {
+	g, k, p := closeGrace, closeForce, closePoll
+	closeGrace, closeForce, closePoll = 40*time.Millisecond, 40*time.Millisecond, time.Millisecond
+	defer func() { closeGrace, closeForce, closePoll = g, k, p }()
+
+	for _, tc := range []struct {
+		name            string
+		dieTerm, dieKil bool
+		wantErr         bool
+	}{
+		{"termina con SIGTERM", true, true, false},
+		{"necesita SIGKILL", false, true, false},
+		{"no se puede cerrar", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFx(t)
+			alive := map[int]bool{20: true, 21: true}
+			var terms, kills []int
+			f.v.E.NSInode = func() (uint64, error) { return 7, nil }
+			f.v.E.Procs = func() ([]nsproc.Proc, error) {
+				ps := []nsproc.Proc{{PID: 10, Exe: "/usr/bin/brave", NetNS: 1}, {PID: os.Getpid(), Exe: "/usr/bin/vpnway", NetNS: 7}}
+				for pid := range alive {
+					ps = append(ps, nsproc.Proc{PID: pid, Exe: "/usr/bin/brave", NetNS: 7})
+				}
+				return ps, nil
+			}
+			f.v.E.Kill = func(pid int) error {
+				terms = append(terms, pid)
+				if tc.dieTerm {
+					delete(alive, pid)
+				}
+				return nil
+			}
+			f.v.E.ForceKill = func(pid int) error {
+				kills = append(kills, pid)
+				if tc.dieKil {
+					delete(alive, pid)
+				}
+				return nil
+			}
+			ps, err := f.v.Inside()
+			if err != nil || !slices.Equal(ProcNames(ps), []string{"brave (2)"}) {
+				t.Fatal(ps, err)
+			}
+			if err := f.v.CloseInside(); (err != nil) != tc.wantErr {
+				t.Fatal(err)
+			}
+			slices.Sort(terms)
+			if !slices.Equal(terms, []int{20, 21}) {
+				t.Fatal("SIGTERM una sola vez y solo a los de dentro:", terms)
+			}
+			if tc.dieTerm != (len(kills) == 0) {
+				t.Fatal("SIGKILL", kills)
+			}
+			for _, pid := range kills {
+				if pid != 20 && pid != 21 {
+					t.Fatal("SIGKILL fuera de vpnway:", pid)
+				}
+			}
+		})
+	}
+}
+
+func TestInsideWithoutNamespace(t *testing.T) {
+	f := newFx(t)
+	f.v.E.NSInode = func() (uint64, error) { return 0, errors.New("x") }
+	if ps, err := f.v.Inside(); err != nil || len(ps) != 0 {
+		t.Fatal(ps, err)
+	}
+	if err := f.v.CloseInside(); err != nil {
+		t.Fatal(err)
+	}
+}

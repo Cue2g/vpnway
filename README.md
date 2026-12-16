@@ -483,6 +483,13 @@ integration tests.
 | `doctor` reports a missing helper | Reinstall the package: `/usr/libexec/vpnway/vpnway-exec` is missing. |
 | General diagnostics | `vpnway doctor` |
 
+## Closing the window
+
+If anything is running inside vpnway when you close the window, it lists those
+programs and asks for confirmation. On accept it closes them all (SIGTERM, then
+SIGKILL after 5 seconds) and exits; on cancel nothing changes. This includes
+programs started with `vpnway run`. The system service keeps running.
+
 ## Limitations
 
 - **VPN detection** only sees NetworkManager VPNs, or tunnel interfaces with a

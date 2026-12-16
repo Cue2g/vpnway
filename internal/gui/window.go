@@ -198,6 +198,8 @@ type UI struct {
 	mu    sync.Mutex
 	state vm.State
 	busy  bool
+	// closing evita repetir el aviso si se pulsa cerrar varias veces.
+	closing bool
 
 	headerBg   *canvas.LinearGradient
 	glow       *canvas.Circle
@@ -645,6 +647,76 @@ func (u *UI) confirmClose(a vm.AppView) {
 	})
 }
 
+// RequestClose atiende el cierre de la ventana: si hay algo corriendo dentro
+// de vpnway avisa, lo cierra todo y solo entonces sale. Cancelar deja la
+// ventana y las apps como estaban.
+func (u *UI) RequestClose() {
+	u.mu.Lock()
+	if u.closing {
+		u.mu.Unlock()
+		return
+	}
+	u.closing = true
+	u.mu.Unlock()
+	u.async(func() {
+		ps, err := u.VM.Inside()
+		fyne.Do(func() {
+			switch {
+			case err != nil:
+				u.confirmExitAnyway(err)
+			case len(ps) == 0:
+				u.Win.Close()
+			default:
+				u.confirm("Cerrar vpnway", fmt.Sprintf(
+					"Antes de salir se cerrará todo lo que está pasando por vpnway:\n\n%s\n\nGuarda tu trabajo antes de continuar. ¿Cerrar todo y salir?",
+					strings.Join(vm.ProcNames(ps), "\n")), func(ok bool) {
+					if ok {
+						u.closeInsideAndExit()
+					} else {
+						u.cancelClose()
+					}
+				})
+			}
+		})
+	})
+}
+
+func (u *UI) cancelClose() {
+	u.mu.Lock()
+	u.closing = false
+	u.mu.Unlock()
+}
+
+func (u *UI) closeInsideAndExit() {
+	// Modal sin botones: impide abrir más apps mientras se cierran las demás.
+	wait := dialog.NewCustomWithoutButtons("Cerrando vpnway",
+		widget.NewLabel("Cerrando las apps que pasan por vpnway…"), u.Win)
+	wait.Show()
+	u.async(func() {
+		err := u.VM.CloseInside()
+		fyne.Do(func() {
+			wait.Hide()
+			if err != nil {
+				u.confirmExitAnyway(err)
+				return
+			}
+			u.Win.Close()
+		})
+	})
+}
+
+// confirmExitAnyway evita que un proceso imposible de cerrar atrape al usuario.
+func (u *UI) confirmExitAnyway(err error) {
+	u.confirm("No se pudo cerrar todo", fmt.Sprintf("%v.\n\n¿Salir de todos modos?", err), func(ok bool) {
+		if ok {
+			u.Win.Close()
+			return
+		}
+		u.cancelClose()
+		u.Refresh()
+	})
+}
+
 func (u *UI) confirmRemove(a config.App) {
 	u.confirm("Quitar app", fmt.Sprintf("¿Quitar «%s» de vpnway?\nTambién se borra su lanzador del menú.", a.Name), func(ok bool) {
 		if ok {
@@ -765,6 +837,7 @@ func Setup(a fyne.App, v *vm.VM) (*UI, fyne.Window) {
 	w := a.NewWindow("vpnway")
 	u := New(v, w)
 	w.SetContent(u.Build())
+	w.SetCloseIntercept(u.RequestClose)
 	w.Resize(fyne.NewSize(800, 720))
 	return u, w
 }
